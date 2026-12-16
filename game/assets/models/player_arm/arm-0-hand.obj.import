@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bnuc5nnlwe8u0"
+path="res://.godot/imported/arm-0-hand.obj-b64a28e71940d9ebf9e069855d501ef6.mesh"
+
+[deps]
+
+files=["res://.godot/imported/arm-0-hand.obj-b64a28e71940d9ebf9e069855d501ef6.mesh"]
+
+source_file="res://assets/models/player_arm/arm-0-hand.obj"
+dest_files=["res://.godot/imported/arm-0-hand.obj-b64a28e71940d9ebf9e069855d501ef6.mesh", "res://.godot/imported/arm-0-hand.obj-b64a28e71940d9ebf9e069855d501ef6.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

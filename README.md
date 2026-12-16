@@ -1,0 +1,45 @@
+# A Flowering Apocalypse
+
+A zombie survival sandbox, being revived as a fresh Godot project. The design
+and roadmap are in [docs/design.md](docs/design.md).
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `game/` | The Godot 4.5 project (open `game/project.godot` in the editor) |
+| `game/sim/` | Pure simulation code, no nodes |
+| `game/data/` | JSON game data |
+| `game/scenes/` | Scenes and their scripts |
+| `game/tests/` | GUT tests |
+| `game/addons/gut/` | [GUT](https://github.com/bitwes/Gut) 9.5.0, vendored |
+| `Resources/` | Source art (.vox, .xcf, .aup3) |
+
+## Running the game
+
+You need Godot 4.5 (`godot` on your PATH).
+
+```sh
+godot --path game
+```
+
+## Running the tests
+
+One command runs every test headlessly:
+
+```sh
+sh game/tests/run.sh
+```
+
+It exits 0 when every test passes and non-zero otherwise, so CI uses the same
+command. Pass GUT options after it, for example:
+
+```sh
+sh game/tests/run.sh -gselect=test_sample   # only files matching test_sample
+sh game/tests/run.sh -gdisable_colors       # plain output for logs
+GODOT=/path/to/godot sh game/tests/run.sh   # a Godot that isn't on PATH
+```
+
+Tests are GDScript files named `test_*.gd` under `game/tests/` that extend
+`GutTest`. `game/tests/unit/test_sample.gd` is the smallest one to copy. In the
+editor, the GUT panel (bottom dock) runs them too.

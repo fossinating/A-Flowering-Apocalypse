@@ -103,7 +103,7 @@ func test_one_flipped_bit() -> void:
 
 
 func test_other_versions() -> void:
-	for version: int in [SaveFile.VERSION + 1, 0]:
+	for version: int in [SaveFile.VERSION + 1, 0, 1]:
 		var bytes := _saved_bytes()
 		if bytes.size() > 8:
 			bytes.encode_u32(4, version)

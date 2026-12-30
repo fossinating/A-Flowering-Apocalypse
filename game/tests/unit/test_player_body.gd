@@ -99,7 +99,8 @@ func test_low_stamina_without_running_out_is_not_winded() -> void:
 	assert_true(body.can_sprint())
 
 
-func test_a_loaded_player_carries_on_exactly(seconds: float = use_parameters([4.0, 8.5])) -> void:
+func test_a_loaded_player_carries_on_exactly(p: Array = use_parameters([[4.0, 22.7], [8.5, 30.8]])) -> void:
+	var seconds: float = p[0]
 	body.smell.bleeding = true
 	body.smell.flowers = 1
 	body.smell.wear_perfume("strong")
@@ -115,7 +116,7 @@ func test_a_loaded_player_carries_on_exactly(seconds: float = use_parameters([4.
 	assert_eq(SaveFile.read(path, loaded_sim), OK)
 	DirAccess.remove_absolute(path)
 	assert_lt(loaded.stamina, 100.0)
-	assert_gt(loaded.scent(), 3.0)
+	assert_almost_eq(loaded.scent(), p[1], 0.001, "50 + sweat + blood, less 35 of flower and perfume")
 	assert_eq(loaded.to_dict(), body.to_dict())
 	for i in 20:
 		sim.step()

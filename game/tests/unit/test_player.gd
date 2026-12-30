@@ -210,3 +210,13 @@ func test_the_player_is_smelled_where_they_stand() -> void:
 	var smelled: Dictionary = main.scent.smell_at(player.global_position + Vector3(2, 0, 0))
 	assert_eq(smelled.strongest, "player")
 	assert_almost_eq(smelled.position.distance_to(player.global_position), 0.0, 0.1)
+
+
+func test_the_game_runs_and_saves_the_scent_field() -> void:
+	var corpse: String = main.scent.add_source("corpse", Vector3.ZERO)
+	main.scent.wind = Vector2.ZERO
+	var fresh: float = main.scent.reach(corpse, Vector3.RIGHT)
+	await wait_physics_frames(30)
+	main.scent.wind = Vector2.ZERO # compare in still air
+	assert_gt(main.scent.reach(corpse, Vector3.RIGHT), fresh, "it rots")
+	assert_has(main.sim.to_dict()["systems"]["scent"]["sources"], corpse)

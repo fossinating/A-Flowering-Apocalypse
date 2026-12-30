@@ -99,6 +99,12 @@ func _swing(times: int) -> void:
 		body.swing()
 
 
+func test_a_corpse_stops_getting_stronger_once_rotted() -> void:
+	var corpse := field.add_source("corpse", Vector3.ZERO)
+	_run(72 * HOUR)
+	assert_almost_eq(field.reach(corpse, EAST), 40.0, 0.001)
+
+
 func test_a_scent_is_stronger_up_close() -> void:
 	field.add_source("cooking_fire", Vector3.ZERO)
 	assert_almost_eq(field.smell_at(EAST * 10).total, 3.0, 0.001)

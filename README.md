@@ -45,3 +45,23 @@ GODOT=/path/to/godot sh game/tests/run.sh   # a Godot that isn't on PATH
 Tests are GDScript files named `test_*.gd` under `game/tests/` that extend
 `GutTest`. `game/tests/unit/test_sample.gd` is the smallest one to copy. In the
 editor, the GUT panel (bottom dock) runs them too.
+
+## Simulation
+
+`game/sim/simulation.gd` runs the world in fixed ticks, 10 per second, with no
+nodes. Nothing in the running game uses it yet.
+
+```gdscript
+var sim := Simulation.new(world_seed)
+sim.add_system("scent", ScentSystem.new())  # ticks in the order added
+sim.advance(delta)                          # once per frame
+
+SaveFile.write("user://world.save", sim)    # both return OK or an error
+SaveFile.read("user://world.save", sim)     # on an error, sim is unchanged
+```
+
+To add a feature, extend `SimSystem` (`game/sim/sim_system.gd`) and override
+`tick`, `to_dict` and `from_dict`. Keep its state to plain data and take random
+numbers only from `sim.rng`, so a loaded world carries on exactly as the saved
+one would. When the shape of any saved state changes, raise `SaveFile.VERSION`:
+older saves are then refused, not upgraded.

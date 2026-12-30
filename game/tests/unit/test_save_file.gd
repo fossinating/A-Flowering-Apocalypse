@@ -120,6 +120,16 @@ func test_a_save_with_different_systems() -> void:
 	_assert_refused(ERR_INVALID_DATA, "extra")
 
 
+func test_an_intact_file_that_does_not_hold_a_dictionary() -> void:
+	var payload := var_to_bytes([1, 2, 3])
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(payload)
+	var header := _saved_bytes().slice(0, 8) # a real magic and version
+	_put(PATH, header + hashing.finish() + payload)
+	_assert_refused(ERR_INVALID_DATA, "doesn't hold simulation state")
+
+
 func test_saving_replaces_the_old_save_and_leaves_no_temporary_file() -> void:
 	SaveFile.write(PATH, _sim(1, 1))
 	var newer := _sim(2, 50)
@@ -137,6 +147,14 @@ func test_a_save_that_cannot_be_opened_keeps_the_old_one() -> void:
 	assert_push_error("Can't save")
 	assert_gt(old.size(), 0)
 	assert_eq(FileAccess.get_file_as_bytes(PATH), old)
+
+
+func test_a_save_that_cannot_be_moved_into_place() -> void:
+	DirAccess.make_dir_absolute(PATH) # a folder where the save should go
+	assert_ne(SaveFile.write(PATH, _sim(1, 1)), OK)
+	assert_push_error("can't replace the old save")
+	assert_true(DirAccess.dir_exists_absolute(PATH), "the folder is still there")
+	assert_false(FileAccess.file_exists(TMP), "no .tmp left behind")
 
 
 # /proc/self/comm opens and accepts any write but keeps 15 bytes: what a full

@@ -106,6 +106,35 @@ func test_a_snapshot_is_independent_of_the_running_sim() -> void:
 	assert_eq(var_to_bytes(other.to_dict()), var_to_bytes(sim.to_dict()))
 
 
+func test_loading_drops_the_leftover_part_tick() -> void:
+	var sim := _roller_sim(1)
+	assert_eq(sim.advance(0.09), 0)
+	assert_eq(sim.from_dict(_roller_sim(2).to_dict()), OK)
+	assert_eq(sim.advance(0.02), 0, "0.09 s from before the load doesn't count")
+	assert_eq(sim.advance(0.08), 1, "a full tick after the load does")
+
+
+# [key, value]; a null value means the key is missing.
+func test_state_that_does_not_fit_is_refused(params: Array = use_parameters([
+	["tick_count", null], ["tick_count", 3.0],
+	["world_seed", null], ["world_seed", "3"],
+	["rng_state", null], ["rng_state", 3.0],
+	["systems", null], ["systems", []],
+	["systems", {"roller": [0.5]}],
+])) -> void:
+	var data := _roller_sim(1).to_dict()
+	if params[1] == null:
+		data.erase(params[0])
+	else:
+		data[params[0]] = params[1]
+	var sim := _roller_sim(2)
+	sim.step()
+	var before := var_to_bytes(sim.to_dict())
+	assert_eq(error_string(sim.from_dict(data)), error_string(ERR_INVALID_DATA))
+	assert_push_error("Can't load simulation state")
+	assert_eq(var_to_bytes(sim.to_dict()), before, "the running sim is untouched")
+
+
 func _roller_sim(p_seed: int) -> Simulation:
 	var sim := Simulation.new(p_seed)
 	sim.add_system("roller", Roller.new())

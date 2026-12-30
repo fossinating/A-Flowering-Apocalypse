@@ -22,12 +22,19 @@ trap 'rm -rf "$out"' EXIT
 } | tee "$out/log"
 code=$(cat "$out/code")
 
-# GUT exits 0 when it skips a test file that doesn't parse, and when it runs nothing.
+# These options only print something, so no test is meant to run.
+for arg; do
+	case $arg in -gh | -gpo | -gprint_gutconfig_sample) exit "$code" ;; esac
+done
+
+# GUT also exits 0 when it skips a test file that doesn't parse, when it finds no
+# tests, and when it gives up before starting (e.g. the import above failed). It
+# prints its run summary only if at least one test ran, so require that.
 skipped=$(sed -n 's/.*Ignoring script \(res:[^ ]*\) because.*/\1/p' "$out/log" | sort -u | tr '\n' ' ')
 if [ -n "$skipped" ]; then
 	echo "tests: FAILED, these files didn't load, so their tests never ran: $skipped" >&2
 	[ "$code" -ne 0 ] || code=1
-elif grep -q 'Nothing was run' "$out/log"; then
+elif ! grep -q '= Run Summary' "$out/log"; then
 	echo "tests: FAILED, no tests ran" >&2
 	[ "$code" -ne 0 ] || code=1
 fi

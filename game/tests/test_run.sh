@@ -7,17 +7,19 @@ project=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# start NAME: copies the project, writes stdin to a test file unless it's empty,
-# and runs run.sh in the background.
+# start NAME [ARG]: copies the project, writes stdin to a test file unless it's
+# empty, and runs run.sh (with ARG) in the background.
 start() {
 	mkdir -p "$tmp/$1/data"
 	cp -R "$project" "$tmp/$1/game"
+	rm -rf "$tmp/$1/game/.godot"
 	unit=$tmp/$1/game/tests/unit
 	[ "$1" = no_tests ] && rm -f "$unit"/*.gd "$unit"/*.uid
 	cat >"$tmp/$1/case.gd"
 	[ -s "$tmp/$1/case.gd" ] && cp "$tmp/$1/case.gd" "$unit/test_case.gd"
 	(
-		XDG_DATA_HOME=$tmp/$1/data sh "$tmp/$1/game/tests/run.sh" -gdisable_colors >"$tmp/$1/log" 2>&1
+		[ "$1" = failed_import ] && export GODOT="$tmp/no_import"
+		XDG_DATA_HOME=$tmp/$1/data sh "$tmp/$1/game/tests/run.sh" "${2:--gdisable_colors}" >"$tmp/$1/log" 2>&1
 		echo $? >"$tmp/$1/exit"
 	) &
 }
@@ -36,6 +38,14 @@ check() {
 	fi
 }
 
+# A Godot whose import step fails, so GUT's classes are never registered.
+cat >"$tmp/no_import" <<SH
+#!/bin/sh
+for arg; do [ "\$arg" = --import ] && exit 1; done
+exec "${GODOT:-godot}" "\$@"
+SH
+chmod +x "$tmp/no_import"
+
 start clean </dev/null
 start failing_test <<'GD'
 extends GutTest
@@ -48,10 +58,16 @@ func test_case( -> void:
 	assert_true(true)
 GD
 start no_tests </dev/null
+start failed_import </dev/null
+start help -gh </dev/null
+start quiet -glog=0 </dev/null
 wait
 
 check clean pass "All tests passed"
 check failing_test fail "1 failing tests"
 check syntax_error fail "tests: FAILED, these files didn't load, so their tests never ran: res://tests/unit/test_case.gd"
 check no_tests fail "tests: FAILED, no tests ran"
+check failed_import fail "tests: FAILED, no tests ran"
+check help pass "-gselect"
+check quiet pass "All tests passed"
 exit $failed

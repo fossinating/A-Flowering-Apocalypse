@@ -20,8 +20,8 @@ var moving := false
 var sprinting := false
 
 var stamina := MAX_STAMINA
-## Scent from sweat. It doesn't fade: only washing will take it off.
-var sweat := 0.0
+## Sweat, blood, and the flowers and perfume that hide them.
+var smell := BodyScent.new()
 ## Ran out of stamina, and can't sprint until WINDED_UNTIL is back.
 var winded := false
 
@@ -32,22 +32,23 @@ func can_sprint() -> bool:
 	return not winded
 
 
-## How far away the player can be smelled, in metres.
+## How far away the player is smelled in still air, in metres.
 func scent() -> float:
-	return sweat
+	return smell.scent()
 
 
 func tick(_sim: Simulation) -> void:
 	const PER_TICK := 1.0 / Simulation.TICKS_PER_SECOND
+	smell.tick()
 	if sprinting:
-		sweat += SPRINT_SWEAT * PER_TICK
+		smell.exert(SPRINT_SWEAT * PER_TICK)
 		stamina = maxf(stamina - SPRINT_DRAIN * PER_TICK, 0.0)
 		_refill_wait = roundi(REFILL_DELAY * Simulation.TICKS_PER_SECOND)
 		if stamina == 0.0:
 			winded = true
 		return
 	if moving:
-		sweat += WALK_SWEAT * PER_TICK
+		smell.exert(WALK_SWEAT * PER_TICK)
 	if _refill_wait > 0:
 		_refill_wait -= 1
 		return
@@ -59,7 +60,7 @@ func tick(_sim: Simulation) -> void:
 func to_dict() -> Dictionary:
 	return {
 		"stamina": stamina,
-		"sweat": sweat,
+		"smell": smell.to_dict(),
 		"winded": winded,
 		"refill_wait": _refill_wait,
 	}
@@ -67,6 +68,6 @@ func to_dict() -> Dictionary:
 
 func from_dict(data: Dictionary) -> void:
 	stamina = data["stamina"]
-	sweat = data["sweat"]
+	smell.from_dict(data["smell"])
 	winded = data["winded"]
 	_refill_wait = data["refill_wait"]

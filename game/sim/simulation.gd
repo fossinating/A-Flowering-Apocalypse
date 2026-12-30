@@ -4,6 +4,8 @@ extends RefCounted
 ## needs no scene tree, and its whole state goes through to_dict()/from_dict().
 
 const TICKS_PER_SECOND := 10
+## An in-game hour is a real minute, so a day is 24 minutes.
+const TICKS_PER_HOUR := 60 * TICKS_PER_SECOND
 ## A frame catches up by this many ticks at most, so a freeze can't snowball.
 const MAX_TICKS_PER_ADVANCE := 5
 # 60 frames of 1/60 s add up to a hair under 1 s; this still makes it 10 ticks.

@@ -2,6 +2,7 @@ extends GutTest
 # The real game scene, driven through input actions.
 
 const ACTIONS: Array[String] = ["move_forward", "move_backward", "move_left", "move_right", "sprint", "jump"]
+const KEYS: Array[Key] = [KEY_W, KEY_A, KEY_S, KEY_D, KEY_SHIFT, KEY_SPACE]
 
 var main: Node3D
 var player: CharacterBody3D
@@ -22,11 +23,21 @@ func after_each() -> void:
 	for action in ACTIONS:
 		if InputMap.has_action(action):
 			Input.action_release(action)
+	for key in KEYS:
+		_key(key, false)
+	Input.flush_buffered_events()
 
 
 func _hold(action: String, frames: int) -> void:
 	Input.action_press(action)
 	await wait_physics_frames(frames)
+
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
 
 
 func _speed() -> float:
@@ -47,6 +58,29 @@ func test_walks_forward_without_using_stamina() -> void:
 	assert_lt(player.global_position.z, start.z - 3.0, "forward is where the camera looks")
 	assert_eq(body.stamina, 100.0)
 	assert_almost_eq(body.scent(), 0.1, 0.03, "a second of walking")
+
+
+# Facing left (-X), so this also checks that directions follow the player.
+func test_each_key_moves_its_own_way(p: Array = use_parameters([
+	[KEY_W, Vector3.LEFT], [KEY_S, Vector3.RIGHT], [KEY_A, Vector3.BACK], [KEY_D, Vector3.FORWARD],
+])) -> void:
+	player.rotation.y = PI / 2
+	var start := player.global_position
+	_key(p[0], true)
+	await wait_physics_frames(30)
+	var moved := player.global_position - start
+	assert_gt(moved.dot(p[1]), 1.0, "%s moves %s" % [OS.get_keycode_string(p[0]), p[1]])
+	assert_almost_eq(moved.length(), moved.dot(p[1]), 0.05, "and no other way")
+
+
+func test_shift_sprints_and_space_jumps() -> void:
+	_key(KEY_SHIFT, true)
+	_key(KEY_W, true)
+	await wait_physics_frames(40)
+	assert_almost_eq(_speed(), player.SPRINT_SPEED, 0.05)
+	_key(KEY_SPACE, true)
+	await wait_physics_frames(5)
+	assert_false(player.is_on_floor())
 
 
 func test_sprinting_is_faster_drains_stamina_and_raises_scent() -> void:

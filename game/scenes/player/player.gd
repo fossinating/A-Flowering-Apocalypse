@@ -16,19 +16,26 @@ const MOVING_SPEED := 0.5
 ## Stamina and sweat. Whoever runs the simulation adds this to it.
 var body := PlayerBody.new()
 
+## Whether the mouse turns the view. Kept here because a headless run ignores
+## Input.mouse_mode.
+var mouse_captured := false:
+	set(value):
+		mouse_captured = value
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if value else Input.MOUSE_MODE_VISIBLE
+
 @onready var camera: Camera3D = $Camera3D
 
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	mouse_captured = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("free_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		mouse_captured = false
 	elif event is InputEventMouseButton and event.pressed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		mouse_captured = true
+	elif event is InputEventMouseMotion and mouse_captured:
 		rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
 

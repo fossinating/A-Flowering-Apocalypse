@@ -46,6 +46,7 @@ func test_walks_forward_without_using_stamina() -> void:
 	assert_almost_eq(_speed(), player.WALK_SPEED, 0.05)
 	assert_lt(player.global_position.z, start.z - 3.0, "forward is where the camera looks")
 	assert_eq(body.stamina, 100.0)
+	assert_almost_eq(body.scent(), 0.1, 0.03, "a second of walking")
 
 
 func test_sprinting_is_faster_drains_stamina_and_raises_scent() -> void:
@@ -95,6 +96,61 @@ func test_jumps_and_lands() -> void:
 	assert_gt(player.global_position.y, ground + 0.5)
 	await wait_physics_frames(80)
 	assert_true(player.is_on_floor())
+
+
+func test_cannot_jump_again_in_mid_air() -> void:
+	Input.action_press("jump")
+	await wait_physics_frames(3)
+	Input.action_release("jump")
+	await wait_physics_frames(10)
+	assert_false(player.is_on_floor())
+	var rising := player.velocity.y
+	Input.action_press("jump")
+	await wait_physics_frames(3)
+	assert_lt(player.velocity.y, rising, "still slowing down, not relaunched")
+
+
+func test_mouse_turns_the_player_and_forward_follows() -> void:
+	_move_mouse(Vector2(-PI / 2 / player.MOUSE_SENSITIVITY, 0)) # a quarter turn left
+	var start := player.global_position
+	await _hold("move_forward", 60)
+	assert_lt(player.global_position.x, start.x - 3.0, "forward is now left")
+	assert_almost_eq(player.global_position.z, start.z, 0.1)
+
+
+func test_mouse_tilts_the_camera_up_to_a_limit() -> void:
+	_move_mouse(Vector2(0, 100))
+	assert_almost_eq(player.camera.rotation.x, -0.2, 0.001, "mouse down looks down")
+	_move_mouse(Vector2(0, 5000))
+	assert_almost_eq(player.camera.rotation.x, -player.MAX_PITCH, 0.001)
+	_move_mouse(Vector2(0, -9000))
+	assert_almost_eq(player.camera.rotation.x, player.MAX_PITCH, 0.001)
+	assert_eq(player.rotation.y, 0.0, "tilting doesn't turn")
+
+
+func test_escape_frees_the_mouse_and_a_click_takes_it_back() -> void:
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	player.get_viewport().push_input(escape)
+	assert_false(player.mouse_captured)
+	_move_mouse(Vector2(100, 100))
+	assert_eq(player.rotation.y, 0.0)
+	assert_eq(player.camera.rotation.x, 0.0)
+
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	player.get_viewport().push_input(click)
+	assert_true(player.mouse_captured)
+	_move_mouse(Vector2(100, 0))
+	assert_almost_eq(player.rotation.y, -0.2, 0.001)
+
+
+func _move_mouse(relative: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.relative = relative
+	player.get_viewport().push_input(motion)
 
 
 func test_hud_shows_the_values() -> void:

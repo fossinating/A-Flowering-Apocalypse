@@ -23,6 +23,10 @@ You need Godot 4.5 (`godot` on your PATH).
 godot --path game
 ```
 
+You start on a placeholder test field. WASD moves, the mouse looks, Shift
+sprints, Space jumps, and Esc frees the mouse (click to capture it again).
+Sprinting drains stamina and raises your scent.
+
 ## Running the tests
 
 One command runs every test headlessly:
@@ -49,7 +53,9 @@ editor, the GUT panel (bottom dock) runs them too.
 ## Simulation
 
 `game/sim/simulation.gd` runs the world in fixed ticks, 10 per second, with no
-nodes. Nothing in the running game uses it yet.
+nodes. `game/scenes/main.gd` runs it; the game doesn't save yet. The player's
+stamina and sweat are in `game/sim/player_body.gd`, with the numbers to tune at
+the top.
 
 ```gdscript
 var sim := Simulation.new(world_seed)

@@ -31,8 +31,10 @@ One command runs every test headlessly:
 sh game/tests/run.sh
 ```
 
-It exits 0 when every test passes and non-zero otherwise, so CI uses the same
-command. Pass GUT options after it, for example:
+It exits 0 when every test passes and non-zero otherwise, including when a test
+file has a syntax error or no tests ran. GitHub Actions runs the same command on
+every PR (`.github/workflows/tests.yml`), then `sh game/tests/test_run.sh`, which
+tests the command itself. Pass GUT options after it, for example:
 
 ```sh
 sh game/tests/run.sh -gselect=test_sample   # only files matching test_sample

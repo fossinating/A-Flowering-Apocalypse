@@ -54,12 +54,25 @@ editor, the GUT panel (bottom dock) runs them too.
 
 `game/sim/simulation.gd` runs the world in fixed ticks, 10 per second, with no
 nodes. `game/scenes/main.gd` runs it; the game doesn't save yet. The player's
-stamina and sweat are in `game/sim/player_body.gd`, with the numbers to tune at
-the top.
+stamina is in `game/sim/player_body.gd`, with the numbers to tune at the top.
+
+Scent is in two files, tuned the same way. `game/sim/body_scent.gd` is what a
+body smells of (sweat, blood) and what hides it (flowers, perfume).
+`game/sim/scent_field.gd` holds the smelly things in the world and the wind, and
+answers what can be smelled from a point:
+
+```gdscript
+var fire := scent.add_source("cooking_fire", position)
+scent.smell_at(nose)          # {total, strongest, strength, position}
+scent.reach(fire, direction)  # metres, after masks and wind
+```
+
+`sh game/tests/run.sh -gselect=test_scent_field` prints how far each source, mask
+and wind effect moves the distance something is smelled from.
 
 ```gdscript
 var sim := Simulation.new(world_seed)
-sim.add_system("scent", ScentSystem.new())  # ticks in the order added
+sim.add_system("scent", ScentField.new())   # ticks in the order added
 sim.advance(delta)                          # once per frame
 
 SaveFile.write("user://world.save", sim)    # both return OK or an error

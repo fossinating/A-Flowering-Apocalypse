@@ -43,6 +43,18 @@ func test_standing_still_adds_no_scent_and_takes_none_away() -> void:
 	assert_eq(body.scent(), before)
 
 
+func test_a_heavy_load_makes_sprinting_smell_more() -> void:
+	body.smell.heavy_load = true
+	_run(4.0, true, true)
+	assert_almost_eq(body.scent(), 4.8, 0.001)
+
+
+func test_a_bleeding_player_smells_even_standing_still() -> void:
+	body.smell.bleeding = true
+	_run(3.0, false, false)
+	assert_almost_eq(body.scent(), 3.0, 0.001)
+
+
 func test_a_full_bar_lasts_eight_seconds() -> void:
 	_run(7.9, true, true)
 	assert_true(body.can_sprint())
@@ -87,7 +99,13 @@ func test_low_stamina_without_running_out_is_not_winded() -> void:
 	assert_true(body.can_sprint())
 
 
-func test_a_loaded_player_carries_on_exactly(seconds: float = use_parameters([4.0, 8.5])) -> void:
+func test_a_loaded_player_carries_on_exactly(p: Array = use_parameters([[4.0, 22.7], [8.5, 30.8]])) -> void:
+	var seconds: float = p[0]
+	body.smell.bleeding = true
+	body.smell.flowers = 1
+	body.smell.wear_perfume("strong")
+	body.smell.wear_perfume("light")
+	body.smell.sweat = 50.0
 	_run(seconds, true, true)
 	_run(0.5, false, false) # partway through the refill delay
 	var path := "user://test_player_body.save"
@@ -98,7 +116,7 @@ func test_a_loaded_player_carries_on_exactly(seconds: float = use_parameters([4.
 	assert_eq(SaveFile.read(path, loaded_sim), OK)
 	DirAccess.remove_absolute(path)
 	assert_lt(loaded.stamina, 100.0)
-	assert_gt(loaded.scent(), 3.0)
+	assert_almost_eq(loaded.scent(), p[1], 0.001, "50 + sweat + blood, less 35 of flower and perfume")
 	assert_eq(loaded.to_dict(), body.to_dict())
 	for i in 20:
 		sim.step()

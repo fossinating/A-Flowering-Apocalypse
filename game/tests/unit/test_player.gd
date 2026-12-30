@@ -189,7 +189,8 @@ func _move_mouse(relative: Vector2) -> void:
 
 func test_hud_shows_the_values() -> void:
 	body.stamina = 40.0
-	body.sweat = 6.4
+	body.smell.sweat = 11.4
+	body.smell.flowers = 1 # hides 5 of it
 	await wait_process_frames(2)
 	var hud := main.get_node("HUD")
 	assert_almost_eq(hud.stamina_bar.value, 40.0, 3.0)
@@ -199,3 +200,23 @@ func test_hud_shows_the_values() -> void:
 	body.stamina = 0.0
 	await wait_process_frames(2)
 	assert_true(hud.winded_label.visible)
+
+
+func test_the_player_is_smelled_where_they_stand() -> void:
+	assert_eq(main.scent.smell_at(player.global_position).strongest, "", "clean")
+	body.smell.sweat = 10.0
+	player.global_position += Vector3(8, 0, 0)
+	await wait_physics_frames(2)
+	var smelled: Dictionary = main.scent.smell_at(player.global_position + Vector3(2, 0, 0))
+	assert_eq(smelled.strongest, "player")
+	assert_almost_eq(smelled.position.distance_to(player.global_position), 0.0, 0.1)
+
+
+func test_the_game_runs_and_saves_the_scent_field() -> void:
+	var corpse: String = main.scent.add_source("corpse", Vector3.ZERO)
+	main.scent.wind = Vector2.ZERO
+	var fresh: float = main.scent.reach(corpse, Vector3.RIGHT)
+	await wait_physics_frames(30)
+	main.scent.wind = Vector2.ZERO # compare in still air
+	assert_gt(main.scent.reach(corpse, Vector3.RIGHT), fresh, "it rots")
+	assert_has(main.sim.to_dict()["systems"]["scent"]["sources"], corpse)

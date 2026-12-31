@@ -18,6 +18,14 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Input.action_release("move_forward")
+	_hurry(1)
+
+
+# Runs the same physics steps, only sooner.
+func _hurry(times: int) -> void:
+	Engine.time_scale = times
+	Engine.physics_ticks_per_second = 60 * times
+	Engine.max_physics_steps_per_frame = 8 * times
 
 
 func _ground_under(x: float, z: float) -> float:
@@ -128,3 +136,61 @@ func test_the_command_line_picks_the_seed() -> void:
 	assert_eq(main.pick_seed(PackedStringArray()), 1, "else the scene's own")
 	main.start_seed = 0
 	assert_ne(main.pick_seed(PackedStringArray()), main.pick_seed(PackedStringArray()), "else a new one each time")
+
+
+func test_roads_are_drawn_on_the_ground() -> void:
+	var map := terrain.map
+	var road := map.roads[0]
+	var at := road.points[road.points.size() / 2]
+	player.global_position = at + Vector3.UP
+	await wait_physics_frames(5)
+	var chunk: Node3D = terrain.chunks[terrain.chunk_at(at)]
+	var arrays: Array = chunk.get_node("Ground").mesh.surface_get_arrays(0)
+	var wrong := 0
+	var on_road := 0
+	for i in arrays[Mesh.ARRAY_VERTEX].size():
+		var point: Vector3 = chunk.global_position + arrays[Mesh.ARRAY_VERTEX][i]
+		var cell := map.cell_at(point.x, point.z)
+		var drawn: Vector2 = arrays[Mesh.ARRAY_TEX_UV][i]
+		wrong += int(not drawn.is_equal_approx(Vector2(map.road_distance[cell], map.overgrown_distance[cell])))
+		on_road += int(minf(drawn.x, drawn.y) < 3.0)
+	assert_eq(wrong, 0)
+	assert_gt(on_road, 5)
+
+
+func test_you_can_walk_over_every_bridge() -> void:
+	var bridges := terrain.map.bridges
+	assert_gt(bridges.size(), 0)
+	_hurry(4)
+	for bridge in bridges:
+		for ends: Array in [[bridge.from, bridge.to], [bridge.to, bridge.from]]:
+			var way: Vector3 = (ends[1] - ends[0]) * Vector3(1, 0, 1)
+			player.global_position = ends[0] - way.normalized() * 2.0 + Vector3.UP * 0.5
+			player.velocity = Vector3.ZERO
+			player.basis = Basis.looking_at(way)
+			Input.action_press("move_forward")
+			var lowest := INF
+			for i in 60 * 15:
+				await wait_physics_frames(1)
+				var gone: float = (player.global_position - ends[0]).dot(way.normalized())
+				if gone > 0.5 and gone < way.length() - 0.5:
+					lowest = minf(lowest, player.global_position.y)
+				if gone > way.length() + 1.0:
+					break
+			Input.action_release("move_forward")
+			assert_gt((player.global_position - ends[0]).dot(way.normalized()), way.length(), "over the bridge at %s" % ends[0])
+			assert_gt(lowest, minf(ends[0].y, ends[1].y) - 0.2, "not through the water at %s" % ends[0])
+
+
+func test_the_overlay_names_the_nearest_settlement() -> void:
+	var overlay := main.get_node("ScentOverlay")
+	overlay.on = true
+	var there := terrain.map.settlements[0]
+	player.global_position = there.position + Vector3(0, 1, 100) # so it's to the north
+	await wait_physics_frames(3)
+	await wait_process_frames(2)
+	var text: String = overlay.get_node("%PlaceLabel").text
+	assert_string_contains(text, there.name)
+	assert_string_contains(text, there.size_name())
+	assert_string_contains(text, "100 m north")
+	assert_string_contains(text, "danger %d%%" % roundi(there.danger * 100))

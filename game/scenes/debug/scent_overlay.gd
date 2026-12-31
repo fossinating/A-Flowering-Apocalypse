@@ -1,7 +1,8 @@
 extends Node3D
 ## Debug view of the scent field, for tuning it by looking. F3 turns it on: an
 ## outline on the ground where each smell ends, a line from each zombie to where
-## it's going, and a map with the wind.
+## it's going, and a map with the wind. In a generated world it also names the
+## nearest settlement.
 ## While it's on, 1 to 5 drop something smelly at the player's feet, 6 puts strong
 ## perfume on them, 7 makes them sweatier, and 8 adds a zombie in front of them.
 
@@ -29,6 +30,9 @@ const LINE_WIDTH := 0.4 # metres
 const FILL_ALPHA := 0.12
 const LIFT := 0.05 # metres above the scent's own height
 const LABEL_HEIGHT := 2.0
+const COMPASS: Array[String] = [
+	"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west",
+]
 const MORE_SWEAT := 10.0
 const ZOMBIE_AHEAD := 4.0 # metres in front of the player
 
@@ -67,10 +71,10 @@ var zombies: Zombies:
 		zombies = value
 		_list_keys()
 ## Left out on a map that isn't made from a seed.
-var world_seed := 0:
+var world: WorldMap:
 	set(value):
-		world_seed = value
-		%WorldLabel.text = "World %d" % value
+		world = value
+		%WorldLabel.text = "World %d" % world.world_seed
 		%WorldLabel.visible = true
 var marks: Dictionary[String, Mark] = {}
 
@@ -147,6 +151,20 @@ func _redraw() -> void:
 	var strength := field.wind.length()
 	wind_label.text = "Wind: %d%%" % roundi(strength * 100) if strength > 0.0 else "Wind: still"
 	map.follow(player)
+	if world:
+		_name_nearest_place()
+
+
+func _name_nearest_place() -> void:
+	var place := world.nearest_settlement(player.global_position)
+	%PlaceLabel.visible = place != null
+	if place:
+		var way := place.position - player.global_position
+		way.y = 0.0
+		var eighth := posmod(roundi(atan2(way.x, -way.z) / (TAU / 8)), 8) # clockwise from north
+		%PlaceLabel.text = "%s (%s), %d m %s, danger %d%%" % [
+			place.name, place.size_name(), roundi(way.length()), COMPASS[eighth], roundi(place.danger * 100),
+		]
 
 
 func _draw_mark(id: String) -> void:

@@ -11,6 +11,11 @@ const WALL_INSIDE_EDGE := 12.0 # metres of sea left beyond the wall
 const SEA_DRAWN := 6000.0 # metres across, so it reaches the horizon
 const SEA_DROP := 0.03 # so it doesn't flicker against a river running into it
 
+const RAIL_HEIGHT := 0.9
+const RAIL_WIDTH := 0.2
+const DECK_THICKNESS := 0.3
+const WOOD := Color(0.42, 0.31, 0.21)
+
 const GROUND_SHADER := preload("res://scenes/world/ground.gdshader")
 
 ## Setting it drops everything drawn for the last one.
@@ -21,6 +26,7 @@ var map: WorldMap:
 var chunks: Dictionary[Vector2i, Node3D] = {}
 
 var _ground := ShaderMaterial.new()
+var _wood := StandardMaterial3D.new()
 var _water := StandardMaterial3D.new()
 var _loaded_around := Vector2i.MAX # all of its surroundings are there
 var _parent := Node3D.new()
@@ -29,6 +35,10 @@ var _walls := StaticBody3D.new()
 
 func _init() -> void:
 	_ground.shader = GROUND_SHADER
+	for colour: Array in [["road_colour", WorldColours.ROAD], ["overgrown_colour", WorldColours.OVERGROWN]]:
+		_ground.set_shader_parameter(colour[0], Vector3(colour[1].r, colour[1].g, colour[1].b))
+	_ground.set_shader_parameter("half_width", WorldMap.ROAD_HALF_WIDTH)
+	_wood.albedo_color = WOOD
 	_water.vertex_color_use_as_albedo = true
 	_water.vertex_color_is_srgb = true
 	_water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -111,12 +121,14 @@ func _load(at: Vector2i) -> void:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
+	var to_roads := PackedVector2Array()
 	for z in CHUNK_CELLS + 1:
 		for x in CHUNK_CELLS + 1:
 			var cell := first + z * map.side + x
 			points.append(Vector3(x * WorldMap.CELL, map.heights[cell], z * WorldMap.CELL))
 			normals.append(map.normal_of(cell))
-			colours.append(WorldColours.GROUND[map.biomes[cell]])
+			colours.append(WorldColours.ground(map, cell))
+			to_roads.append(Vector2(map.road_distance[cell], map.overgrown_distance[cell]))
 	var corners := PackedInt32Array()
 	var wet := PackedInt32Array()
 	for z in CHUNK_CELLS:
@@ -131,7 +143,7 @@ func _load(at: Vector2i) -> void:
 
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
-	ground.mesh = _mesh(points, normals, colours, corners, _ground)
+	ground.mesh = _mesh(points, normals, colours, corners, _ground, to_roads)
 	chunk.add_child(ground)
 	var solid := CollisionShape3D.new()
 	var shape := ConcavePolygonShape3D.new()
@@ -143,6 +155,9 @@ func _load(at: Vector2i) -> void:
 	chunk.add_child(solid)
 	if not wet.is_empty():
 		_add_water(chunk, first, wet)
+	for bridge in map.bridges:
+		if chunk_at((bridge.from + bridge.to) / 2) == at:
+			_add_bridge(chunk, bridge)
 	chunks[at] = chunk
 	_parent.add_child(chunk)
 
@@ -177,6 +192,31 @@ func _add_water(chunk: Node3D, first: int, corners: PackedInt32Array) -> void:
 	chunk.add_child(sheet)
 
 
+# A deck from bank to bank with a rail along each side.
+func _add_bridge(chunk: StaticBody3D, bridge: Bridge) -> void:
+	var across := bridge.to - bridge.from
+	var facing := Basis.looking_at(across)
+	var middle := (bridge.from + bridge.to) / 2 - chunk.position
+	var rail_out := Vector3((Bridge.WIDTH - RAIL_WIDTH) / 2, RAIL_HEIGHT / 2, 0)
+	for part: Array in [
+		[Vector3(Bridge.WIDTH, DECK_THICKNESS, across.length()), Vector3.DOWN * DECK_THICKNESS / 2],
+		[Vector3(RAIL_WIDTH, RAIL_HEIGHT, across.length()), rail_out],
+		[Vector3(RAIL_WIDTH, RAIL_HEIGHT, across.length()), rail_out * Vector3(-1, 1, 1)],
+	]:
+		var solid := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = part[0]
+		solid.shape = shape
+		solid.transform = Transform3D(facing, middle + facing * part[1])
+		chunk.add_child(solid)
+		var drawn := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = part[0]
+		box.material = _wood
+		drawn.mesh = box
+		solid.add_child(drawn)
+
+
 # The cell itself if it's wet. If not, the highest water beside it: the surface
 # carries on into the bank, which is always higher.
 func _wettest_near(cell: int) -> int:
@@ -194,13 +234,15 @@ func _water_colour(biome: WorldMap.Biome) -> Color:
 	return Color(WorldColours.WATER[biome], 0.8)
 
 
-func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colours: PackedColorArray, corners: PackedInt32Array, material: Material) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, normals: PackedVector3Array, colours: PackedColorArray, corners: PackedInt32Array, material: Material, uvs := PackedVector2Array()) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colours
 	arrays[Mesh.ARRAY_INDEX] = corners
+	if not uvs.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)

@@ -1,0 +1,109 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scenes/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3"]
+[ext_resource type="Shader" path="res://scenes/ground_grid.gdshader" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/debug/scent_overlay.tscn" id="5"]
+[ext_resource type="Script" path="res://scenes/maps/block.gd" id="6"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.45, 0.65, 0.85, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.7, 0.7, 0.75, 1)
+
+[sub_resource type="ShaderMaterial" id="ground"]
+shader = ExtResource("4")
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.55, 0.4, 0.25, 1)
+
+[sub_resource type="StandardMaterial3D" id="brick"]
+albedo_color = Color(0.5, 0.35, 0.33, 1)
+
+[sub_resource type="NavigationMesh" id="nav"]
+geometry_parsed_geometry_type = 1
+agent_height = 1.75
+agent_radius = 0.5
+
+[node name="ScentTest" type="Node3D"]
+script = ExtResource("1")
+start_sweat = 27.0
+zombies_at = Array[Vector3]([Vector3(0, 0, -11)])
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, 0.25, 0.433013, 0, 0.866025, -0.5, -0.5, 0.433013, 0.75, 0, 5, 0)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("nav")
+
+[node name="Ground" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+script = ExtResource("6")
+size = Vector3(70, 1, 70)
+material = SubResource("ground")
+
+[node name="WallNorth" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -35)
+script = ExtResource("6")
+size = Vector3(70, 3, 1)
+material = SubResource("wood")
+
+[node name="WallSouth" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 35)
+script = ExtResource("6")
+size = Vector3(70, 3, 1)
+material = SubResource("wood")
+
+[node name="WallWest" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35, 1.5, 0)
+script = ExtResource("6")
+size = Vector3(1, 3, 70)
+material = SubResource("wood")
+
+[node name="WallEast" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.5, 0)
+script = ExtResource("6")
+size = Vector3(1, 3, 70)
+material = SubResource("wood")
+
+[node name="House" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+script = ExtResource("6")
+size = Vector3(12, 3, 6)
+material = SubResource("brick")
+
+[node name="Barn" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19, 2, -10)
+script = ExtResource("6")
+size = Vector3(8, 4, 12)
+material = SubResource("brick")
+
+[node name="Shed" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 1.25, -6)
+script = ExtResource("6")
+size = Vector3(5, 2.5, 5)
+material = SubResource("brick")
+
+[node name="Cottage" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.5, 18)
+script = ExtResource("6")
+size = Vector3(9, 3, 7)
+material = SubResource("brick")
+
+[node name="Fence" type="StaticBody3D" parent="Navigation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15, 0.75, 20)
+script = ExtResource("6")
+size = Vector3(1, 1.5, 14)
+material = SubResource("wood")
+
+[node name="Player" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14)
+
+[node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="ScentOverlay" parent="." instance=ExtResource("5")]

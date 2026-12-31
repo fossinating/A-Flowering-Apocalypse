@@ -37,7 +37,13 @@ Sprinting drains stamina and raises your scent.
 F3 shows the scent overlay: an outline on the ground where each smell ends, and
 a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
 corpse, spoiled food, waste or a bloomed dead at your feet.
-6 puts strong perfume on you and 7 makes you 10 m sweatier.
+6 puts strong perfume on you and 7 makes you 10 m sweatier. In the wilderness
+and on the zombie test map, the overlay shows what each zombie is doing and where
+it's heading, and 8 adds one in front of you.
+
+Zombies walk straight at what they smell, over hills and through rivers. They
+find their way round walls only where there's a navigation mesh. Once you're
+far enough away that their ground unloads, they carry on without a body.
 
 There's a flat field for trying out movement and scents:
 
@@ -45,14 +51,13 @@ There's a flat field for trying out movement and scents:
 godot --path game res://scenes/maps/field.tscn
 ```
 
-A zombie that tracks you by smell is on its own test map:
+The zombie test map has a building for one to find its way round:
 
 ```sh
 godot --path game res://scenes/maps/scent_test.tscn
 ```
 
-You start there sweaty enough for it to smell you. The overlay shows what each
-zombie is doing and where it's heading, and 8 adds one in front of you.
+You start there sweaty enough for it to smell you.
 
 ## World generation
 

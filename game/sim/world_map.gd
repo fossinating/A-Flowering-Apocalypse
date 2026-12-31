@@ -11,6 +11,7 @@ const NO_WATER := -1000.0
 const WATERY: Array[Biome] = [Biome.SEA, Biome.LAKE, Biome.RIVER]
 const SPAWN_CLEARING := 3 # points around the spawn that must be dry and level
 const SPAWN_MAX_RISE := 1.5 # metres, over that distance
+const EDGE := 12.0 # metres of sea nobody can walk into
 
 var world_seed: int
 var size: int # metres from edge to edge
@@ -73,6 +74,14 @@ func height_at(x: float, z: float) -> float:
 		return near + (across - near) * fx + (down - near) * fz
 	var far := heights[cell + side + 1]
 	return far + (down - far) * (1.0 - fx) + (across - far) * (1.0 - fz)
+
+
+## The point on the land here, or the nearest one inside the world's edge.
+func on_ground(point: Vector3) -> Vector3:
+	var last := size / 2.0 - EDGE - 1.0
+	var x := clampf(point.x, -last, last)
+	var z := clampf(point.z, -last, last)
+	return Vector3(x, height_at(x, z), z)
 
 
 func biome_at(x: float, z: float) -> Biome:

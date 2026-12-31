@@ -7,7 +7,7 @@ const CHUNK := CHUNK_CELLS * WorldMap.CELL # metres
 const LOAD_WITHIN := 320.0 # metres; the fog in main.tscn hides where it ends
 const UNLOAD_BEYOND := 384.0
 const CHUNKS_PER_FRAME := 2
-const WALL_INSIDE_EDGE := 12.0 # metres of sea left beyond the wall
+const WALL_INSIDE_EDGE := WorldMap.EDGE # metres of sea left beyond the wall
 const SEA_DRAWN := 6000.0 # metres across, so it reaches the horizon
 const SEA_DROP := 0.03 # so it doesn't flicker against a river running into it
 

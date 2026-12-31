@@ -1,7 +1,7 @@
 extends Node3D
 ## Runs the simulation on a map: the generated wilderness (main.tscn), or a test
 ## map: a flat field to try movement on (maps/field.tscn), and a yard with a
-## zombie (maps/scent_test.tscn).
+## building and a zombie (maps/scent_test.tscn).
 
 const ZOMBIE := preload("res://scenes/zombie/zombie.tscn")
 
@@ -38,8 +38,9 @@ func _ready() -> void:
 	$HUD.body = _player.body
 	$ScentOverlay.field = scent
 	$ScentOverlay.player = _player
-	# Zombies can only find their way on a map with a navigation region.
-	if has_node("Navigation"):
+	# Zombies need ground they can find their way over: open wilderness, or a
+	# test map's navigation region.
+	if _terrain or has_node("Navigation"):
 		$ScentOverlay.zombies = zombies
 	_match_zombies()
 	if has_node("Navigation"):
@@ -69,17 +70,26 @@ func _match_world() -> void:
 	if _terrain.map == null or _terrain.map.world_seed != sim.world_seed:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
 		$ScentOverlay.world_seed = sim.world_seed
+	zombies.ground = _terrain.map
+	$ScentOverlay.ground = _terrain.map
 
 
-# One node for each zombie in the simulation, also after a load.
+# One node for each zombie in the simulation whose ground is loaded, also after a
+# load. The others have no body, and the simulation walks them.
 func _match_zombies() -> void:
 	for id: String in zombie_nodes.keys():
-		if zombies.minds.get(id) != zombie_nodes[id].mind:
-			zombie_nodes[id].queue_free()
+		var node := zombie_nodes[id]
+		if zombies.minds.get(id) != node.mind or not _has_ground(node.mind.position):
+			node.mind.has_body = false
+			node.queue_free()
 			zombie_nodes.erase(id)
 	for id in zombies.minds:
-		if not zombie_nodes.has(id):
+		if not zombie_nodes.has(id) and _has_ground(zombies.minds[id].position):
 			var zombie: Zombie = ZOMBIE.instantiate()
 			zombie.mind = zombies.minds[id]
 			zombie_nodes[id] = zombie
 			add_child(zombie)
+
+
+func _has_ground(at: Vector3) -> bool:
+	return _terrain == null or _terrain.chunks.has(_terrain.chunk_at(at))

@@ -150,3 +150,61 @@ func test_a_loaded_zombie_carries_on_exactly() -> void:
 	assert_eq_deep(sim.to_dict(), saved)
 	_run(30)
 	assert_eq_deep(sim.to_dict(), expected)
+
+
+# The land of a small world, with the zombie and the player near its spawn.
+func _on_land() -> WorldMap:
+	var land := WorldGenerator.generate(1, 512)
+	zombies.ground = land
+	mind.position = land.spawn_point()
+	mind.target = mind.position
+	body.position = land.on_ground(mind.position + Vector3(12, 0, 0))
+	return land
+
+
+func test_without_a_body_it_walks_over_the_land_by_itself() -> void:
+	var land := _on_land()
+	body.sweat = 20.0
+	for i in 6 * Simulation.TICKS_PER_SECOND:
+		sim.step()
+	var flat := Vector2(mind.position.x - body.position.x, mind.position.z - body.position.z)
+	assert_lt(flat.length(), ZombieMind.STOP_AT + 0.01)
+	assert_gt(flat.length(), 0.5, "not on top of them")
+	assert_almost_eq(mind.position.y, land.height_at(mind.position.x, mind.position.z), 0.001)
+
+
+func test_with_a_body_the_simulation_does_not_move_it() -> void:
+	_on_land()
+	mind.has_body = true
+	var at := mind.position
+	body.sweat = 20.0
+	for i in Simulation.TICKS_PER_SECOND:
+		sim.step()
+	assert_eq(mind.state, ZombieMind.State.TRACK)
+	assert_eq(mind.position, at)
+
+
+func test_a_loaded_zombie_without_a_body_carries_on_exactly() -> void:
+	_on_land()
+	for i in 10 * Simulation.TICKS_PER_SECOND:
+		sim.step()
+	var saved := sim.to_dict()
+	for i in 30 * Simulation.TICKS_PER_SECOND:
+		sim.step()
+	var expected := sim.to_dict()
+	assert_eq(sim.from_dict(saved), OK)
+	for i in 30 * Simulation.TICKS_PER_SECOND:
+		sim.step()
+	assert_eq_deep(sim.to_dict(), expected)
+	assert_ne(expected["systems"]["zombies"], saved["systems"]["zombies"], "and it did move")
+
+
+func test_without_a_body_it_cannot_leave_the_world() -> void:
+	var land := _on_land()
+	var last := land.size / 2.0 - WorldMap.EDGE - 1.0
+	mind.position = land.on_ground(Vector3(last - 0.5, 0, 0))
+	body.position = Vector3(land.size / 2.0, 0, 0)
+	body.sweat = 40.0
+	for i in 10 * Simulation.TICKS_PER_SECOND:
+		sim.step()
+	assert_almost_eq(mind.position.x, last, 0.001)

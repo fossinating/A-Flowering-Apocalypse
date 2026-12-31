@@ -1,6 +1,7 @@
 class_name Zombie
 extends CharacterBody3D
-## Walks a ZombieMind's body to where it wants to go, round what's in the way.
+## Walks a ZombieMind's body to where it wants to go: straight there over open
+## ground, and round walls where there's a navigation mesh.
 
 const TURN_SPEED := 6.0 # radians per second
 const ACCELERATION := 20.0
@@ -8,6 +9,8 @@ const ACCELERATION := 20.0
 const LEG_SWING := 0.5
 const ARM_SWING := 0.12
 const STRIDE := 3.5
+const ON_MESH := 0.3 # metres from a navigation mesh, at most, to be on it
+const ON_MESH_HEIGHT := 1.5 # a baked mesh floats about 0.5 m above the ground
 const LEGS: Array[String] = ["upperleg.L", "upperleg.R"]
 const ARMS: Array[String] = ["upperarm.L", "upperarm.R"]
 
@@ -22,6 +25,7 @@ var _stride := 0.0
 
 func _ready() -> void:
 	skeleton = $Model.find_children("*", "Skeleton3D")[0]
+	mind.has_body = true
 	global_position = mind.position
 	_pose()
 
@@ -44,12 +48,25 @@ func _physics_process(delta: float) -> void:
 
 # The way to walk now, or zero when there's nowhere to go.
 func _heading() -> Vector3:
-	if mind.speed() == 0.0 or NavigationServer3D.map_get_iteration_id(_agent.get_navigation_map()) == 0:
+	if mind.speed() == 0.0:
 		return Vector3.ZERO
-	_agent.target_position = mind.target
-	var way := _agent.get_next_path_position() - global_position
+	var way := _next_point() - global_position
 	way.y = 0.0
 	return way.normalized() if way.length() > 0.05 else Vector3.ZERO
+
+
+# Straight there over open ground. On a navigation mesh (there's one wherever
+# there are walls) by its route, and straight on from where that ends.
+func _next_point() -> Vector3:
+	var nav := _agent.get_navigation_map()
+	if NavigationServer3D.map_get_iteration_id(nav) == 0 or NavigationServer3D.map_get_regions(nav).is_empty():
+		return mind.target
+	var on_mesh := NavigationServer3D.map_get_closest_point(nav, global_position) - global_position
+	if Vector2(on_mesh.x, on_mesh.z).length() > ON_MESH or absf(on_mesh.y) > ON_MESH_HEIGHT:
+		return mind.target
+	_agent.target_position = mind.target
+	var next := _agent.get_next_path_position()
+	return mind.target if _agent.is_navigation_finished() else next
 
 
 # The model has no animations: arms held out in front, everything swinging.

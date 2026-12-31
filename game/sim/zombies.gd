@@ -3,6 +3,8 @@ extends SimSystem
 ## Every zombie in the world. Add it to the simulation after the scent field.
 
 var minds: Dictionary[String, ZombieMind] = {}
+## The land zombies without a body walk over. Null on a map without one.
+var ground: WorldMap
 
 var _field: ScentField
 var _next_id := 1
@@ -27,6 +29,8 @@ func remove(id: String) -> void:
 func tick(sim: Simulation) -> void:
 	for mind: ZombieMind in minds.values():
 		mind.tick(_field, sim.rng)
+		if ground and not mind.has_body:
+			mind.walk(ground, 1.0 / Simulation.TICKS_PER_SECOND)
 
 
 func to_dict() -> Dictionary:

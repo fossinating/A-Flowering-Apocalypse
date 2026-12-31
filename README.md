@@ -30,6 +30,16 @@ Sprinting drains stamina and raises your scent.
 F3 shows the scent overlay: an outline on the ground where each smell ends, and
 a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
 corpse, spoiled food, waste or a bloomed dead at your feet.
+6 puts strong perfume on you and 7 makes you 10 m sweatier.
+
+A zombie that tracks you by smell is on its own test map:
+
+```sh
+godot --path game res://scenes/maps/scent_test.tscn
+```
+
+You start there sweaty enough for it to smell you. The overlay shows what each
+zombie is doing and where it's heading, and 8 adds one in front of you.
 
 ## Running the tests
 

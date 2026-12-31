@@ -1,7 +1,9 @@
 extends Node3D
 ## Debug view of the scent field, for tuning it by looking. F3 turns it on: an
-## outline on the ground where each smell ends, and a map with the wind.
-## While it's on, 1 to 5 drop something smelly at the player's feet.
+## outline on the ground where each smell ends, a line from each zombie to where
+## it's going, and a map with the wind.
+## While it's on, 1 to 5 drop something smelly at the player's feet, 6 puts strong
+## perfume on them, 7 makes them sweatier, and 8 adds a zombie in front of them.
 
 const COLOURS: Dictionary[String, Color] = {
 	"body": Color(1.0, 0.9, 0.2),
@@ -11,14 +13,26 @@ const COLOURS: Dictionary[String, Color] = {
 	"waste": Color(0.2, 0.85, 1.0),
 	"bloomed_dead": Color(0.3, 1.0, 0.4), # hides scents instead
 }
+const ZOMBIE_COLOURS: Dictionary[ZombieMind.State, Color] = {
+	ZombieMind.State.WANDER: Color(0.75, 0.8, 1.0),
+	ZombieMind.State.TRACK: Color(1.0, 0.4, 0.35),
+	ZombieMind.State.SEARCH: Color(1.0, 0.3, 1.0),
+}
+const ZOMBIE_DOING: Dictionary[ZombieMind.State, String] = {
+	ZombieMind.State.WANDER: "wandering",
+	ZombieMind.State.TRACK: "tracking",
+	ZombieMind.State.SEARCH: "searching",
+}
 const HIDDEN_COLOUR := Color(0.75, 0.75, 0.75)
 const POINTS := 96 # around each outline
 const LINE_WIDTH := 0.4 # metres
 const FILL_ALPHA := 0.12
 const LIFT := 0.05 # metres above the scent's own height
 const LABEL_HEIGHT := 2.0
+const MORE_SWEAT := 10.0
+const ZOMBIE_AHEAD := 4.0 # metres in front of the player
 
-## One drawn scent: its outline, and its label in the world.
+## One drawn scent or zombie: its outline or line, and its label in the world.
 class Mark:
 	extends Node3D
 	var shape := MeshInstance3D.new()
@@ -47,6 +61,11 @@ class Mark:
 
 var field: ScentField
 var player: Player
+## Left out on a map where zombies can't find their way.
+var zombies: Zombies:
+	set(value):
+		zombies = value
+		_list_keys()
 var marks: Dictionary[String, Mark] = {}
 
 var on := false:
@@ -65,11 +84,17 @@ var on := false:
 
 func _ready() -> void:
 	map.overlay = self
+	_list_keys()
+	on = false
+
+
+func _list_keys() -> void:
 	var keys: Array[String] = []
 	for kind: String in ScentField.KINDS:
 		keys.append("%d %s" % [keys.size() + 1, kind.replace("_", " ")])
-	%KeysLabel.text = "Drop: " + ", ".join(keys)
-	on = false
+	%KeysLabel.text = "Drop: " + ", ".join(keys) + "\nYou: 6 strong perfume, 7 more sweat"
+	if zombies:
+		%KeysLabel.text += "\n8 add a zombie"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -78,7 +103,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: Key = event.physical_keycode
 	if key == KEY_F3:
 		on = not on
-	elif on and key >= KEY_1 and key < KEY_1 + ScentField.KINDS.size():
+	elif not on:
+		return
+	elif key == KEY_6:
+		player.body.smell.wear_perfume("strong")
+	elif key == KEY_7:
+		player.body.smell.sweat += MORE_SWEAT
+	elif key == KEY_8 and zombies:
+		var ahead := player.global_position - player.global_basis.z * ZOMBIE_AHEAD
+		zombies.add(NavigationServer3D.map_get_closest_point(player.get_world_3d().navigation_map, ahead))
+	elif key >= KEY_1 and key < KEY_1 + ScentField.KINDS.size():
 		field.add_source(ScentField.KINDS.keys()[key - KEY_1], player.global_position)
 
 
@@ -89,15 +123,21 @@ func _process(_delta: float) -> void:
 
 func _redraw() -> void:
 	var ids := field.ids()
+	var zombie_ids: Array[String] = []
+	if zombies:
+		zombie_ids = zombies.minds.keys()
 	for id: String in marks.keys():
-		if not ids.has(id):
+		if not ids.has(id) and not zombie_ids.has(id):
 			marks[id].free()
 			marks.erase(id)
-	for id in ids:
+	for id in ids + zombie_ids:
 		if not marks.has(id):
 			marks[id] = Mark.new()
 			add_child(marks[id])
+	for id in ids:
 		_draw_mark(id)
+	for id in zombie_ids:
+		_draw_zombie(id)
 	var strength := field.wind.length()
 	wind_label.text = "Wind: %d%%" % roundi(strength * 100) if strength > 0.0 else "Wind: still"
 	map.follow(player)
@@ -124,6 +164,23 @@ func _draw_mark(id: String) -> void:
 	mark.label.modulate = HIDDEN_COLOUR if hidden else colour
 
 
+func _draw_zombie(id: String) -> void:
+	var mark := marks[id]
+	var mind := zombies.minds[id]
+	var colour := ZOMBIE_COLOURS[mind.state]
+	mark.position = mind.position
+	mark.label.text = "%s\n%s" % [id.replace("_", " "), ZOMBIE_DOING[mind.state]]
+	mark.label.modulate = colour
+
+	var mesh: ArrayMesh = mark.shape.mesh
+	mesh.clear_surfaces()
+	var end := mind.target - mind.position
+	var side := end.cross(Vector3.UP).normalized() * LINE_WIDTH / 2
+	if side.is_zero_approx():
+		return
+	_add_triangles(mesh, [side, -side, end + side, end + side, -side, end - side], colour)
+
+
 func _describe(id: String, kind: String, hidden: bool) -> String:
 	if kind == "bloomed_dead":
 		return "hides %d m" % ScentField.BLOOM_RADIUS
@@ -147,6 +204,17 @@ func _add_outline(mesh: ArrayMesh, edge: PackedVector3Array, colour: Color) -> v
 		var b_in := b.move_toward(Vector3.ZERO, LINE_WIDTH)
 		vertices.append_array([Vector3.ZERO, a_in, b_in, a_in, a, b, a_in, b, b_in])
 		colours.append_array([fill, fill, fill, colour, colour, colour, colour, colour, colour])
+	_add_surface(mesh, vertices, colours)
+
+
+func _add_triangles(mesh: ArrayMesh, corners: PackedVector3Array, colour: Color) -> void:
+	var colours := PackedColorArray()
+	colours.resize(corners.size())
+	colours.fill(colour)
+	_add_surface(mesh, corners, colours)
+
+
+func _add_surface(mesh: ArrayMesh, vertices: PackedVector3Array, colours: PackedColorArray) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

@@ -13,6 +13,8 @@ func _ready() -> void:
 	sim.add_system("scent", scent)
 	scent.add_body("player", _player.body.smell)
 	$HUD.body = _player.body
+	$ScentOverlay.field = scent
+	$ScentOverlay.player = _player
 
 
 func _physics_process(delta: float) -> void:

@@ -27,6 +27,10 @@ You start on a placeholder test field. WASD moves, the mouse looks, Shift
 sprints, Space jumps, and Esc frees the mouse (click to capture it again).
 Sprinting drains stamina and raises your scent.
 
+F3 shows the scent overlay: an outline on the ground where each smell ends, and
+a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
+corpse, spoiled food, waste or a bloomed dead at your feet.
+
 ## Running the tests
 
 One command runs every test headlessly:

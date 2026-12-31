@@ -214,3 +214,8 @@ func test_a_loaded_field_carries_on_exactly() -> void:
 		for j in HOUR:
 			loaded_sim.step()
 	assert_eq(loaded.add_source("waste", Vector3.ZERO), field.add_source("waste", Vector3.ZERO), "new ids don't clash")
+
+
+func test_says_what_kind_of_thing_each_scent_is() -> void:
+	assert_eq(field.kind_of(field.add_source("waste", Vector3.ZERO)), "waste")
+	assert_eq(field.kind_of("player"), "body")

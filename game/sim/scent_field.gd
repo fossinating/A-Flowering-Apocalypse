@@ -59,6 +59,11 @@ func ids() -> Array[String]:
 	return _sources.keys() + _bodies.keys()
 
 
+## One of KINDS, or "body".
+func kind_of(id: String) -> String:
+	return "body" if _bodies.has(id) else _sources[id]["kind"]
+
+
 func position_of(id: String) -> Vector3:
 	return _bodies[id].position if _bodies.has(id) else _sources[id]["position"]
 

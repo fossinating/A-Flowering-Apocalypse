@@ -116,7 +116,7 @@ func test_zombie_nodes_follow_a_loaded_game() -> void:
 
 
 func test_the_field_has_no_zombies() -> void:
-	var field: Node3D = load("res://scenes/main.tscn").instantiate()
+	var field: Node3D = load("res://scenes/maps/field.tscn").instantiate()
 	add_child_autofree(field)
 	await wait_physics_frames(3)
 	var keys: Label = field.get_node("ScentOverlay").get_node("%KeysLabel")

@@ -463,7 +463,7 @@ Areas load in chunks as you approach them.
 
 - Exact numbers (tuned during development)
 - Art direction
-- World size presets and how densely settlements are placed
+- World size presets (2 km across for now) and how densely settlements are placed
 - Vehicles or carts for travel
 - How the ending is presented (cutscenes or otherwise)
 - Whether settlers can be lost permanently

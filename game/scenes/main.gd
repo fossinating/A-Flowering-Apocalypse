@@ -1,6 +1,7 @@
 extends Node3D
-## Runs the simulation on a map. The maps are placeholders: a field to try
-## movement on, and a yard with a zombie (maps/scent_test.tscn).
+## Runs the simulation on a map: the generated wilderness (main.tscn), or a test
+## map: a flat field to try movement on (maps/field.tscn), and a yard with a
+## zombie (maps/scent_test.tscn).
 
 const ZOMBIE := preload("res://scenes/zombie/zombie.tscn")
 
@@ -8,6 +9,8 @@ const ZOMBIE := preload("res://scenes/zombie/zombie.tscn")
 @export var start_sweat := 0.0
 ## Where zombies start.
 @export var zombies_at: Array[Vector3] = []
+## Which world to make, on a map with terrain. 0 picks a new one each time.
+@export var start_seed := 0
 
 var sim := Simulation.new()
 var scent := ScentField.new()
@@ -15,10 +18,16 @@ var zombies := Zombies.new(scent)
 var zombie_nodes: Dictionary[String, Zombie] = {}
 
 @onready var _player: Player = $Player
+@onready var _terrain: Terrain = get_node_or_null("Terrain")
 
 
 func _ready() -> void:
 	process_physics_priority = 1 # tick after the player and zombies have moved
+	if _terrain:
+		sim = Simulation.new(pick_seed(OS.get_cmdline_user_args()))
+		_match_world()
+		_player.position = _terrain.map.spawn_point()
+		_terrain.load_around(_player.position)
 	sim.add_system("player_body", _player.body)
 	sim.add_system("scent", scent)
 	sim.add_system("zombies", zombies)
@@ -38,9 +47,28 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _terrain:
+		_match_world()
+		_terrain.load_around(_player.global_position)
 	_player.body.smell.position = _player.global_position
 	sim.advance(delta)
 	_match_zombies()
+
+
+## The seed asked for with `-- --seed=`, which may be words, or the scene's own.
+func pick_seed(args: PackedStringArray) -> int:
+	for arg in args:
+		if arg.begins_with("--seed="):
+			var asked := arg.trim_prefix("--seed=")
+			return asked.to_int() if asked.is_valid_int() else asked.hash()
+	return start_seed if start_seed != 0 else randi()
+
+
+# The simulation's own world, also after a load.
+func _match_world() -> void:
+	if _terrain.map == null or _terrain.map.world_seed != sim.world_seed:
+		_terrain.map = WorldGenerator.generate(sim.world_seed)
+		$ScentOverlay.world_seed = sim.world_seed
 
 
 # One node for each zombie in the simulation, also after a load.

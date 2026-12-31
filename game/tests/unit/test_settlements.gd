@@ -57,8 +57,8 @@ func test_each_world_has_hamlets_towns_and_a_city_or_two() -> void:
 		for settlement in world.settlements:
 			line += " %s (%s, %d m)" % [settlement.name, settlement.size_name(), _from_spawn(world, settlement)]
 		gut.p(line)
-		assert_between(_count(world, HAMLET), 5, 9, "world %d: hamlets" % world.world_seed)
-		assert_between(_count(world, TOWN), 2, 4, "world %d: towns" % world.world_seed)
+		assert_between(_count(world, HAMLET), 7, 9, "world %d: hamlets" % world.world_seed)
+		assert_between(_count(world, TOWN), 3, 4, "world %d: towns" % world.world_seed)
 		assert_between(_count(world, CITY), 1, 2, "world %d: cities" % world.world_seed)
 
 

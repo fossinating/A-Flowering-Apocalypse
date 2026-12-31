@@ -158,6 +158,36 @@ func test_roads_are_drawn_on_the_ground() -> void:
 	assert_gt(on_road, 5)
 
 
+# The edge of a town, so the same chunks have wild ground to compare with.
+func test_settlement_ground_is_drawn_bare() -> void:
+	var map := terrain.map
+	var town := map.settlements[5]
+	player.global_position = town.position + Vector3(town.radius, 1, 0)
+	await wait_physics_frames(5)
+	var settled := 0
+	var wild := 0
+	var wrong := 0
+	for x: float in [-Terrain.CHUNK, 0.0, Terrain.CHUNK]:
+		var chunk: Node3D = terrain.chunks[terrain.chunk_at(player.global_position + Vector3(x, 0, 0))]
+		var arrays: Array = chunk.get_node("Ground").mesh.surface_get_arrays(0)
+		for i in arrays[Mesh.ARRAY_VERTEX].size():
+			var point: Vector3 = chunk.global_position + arrays[Mesh.ARRAY_VERTEX][i]
+			var cell := map.cell_at(point.x, point.z)
+			var drawn: Color = arrays[Mesh.ARRAY_COLOR][i]
+			var biome := WorldColours.GROUND[map.biomes[cell] as WorldMap.Biome]
+			var from_bare := Vector3(drawn.r, drawn.g, drawn.b).distance_to(Vector3(WorldColours.SETTLED.r, WorldColours.SETTLED.g, WorldColours.SETTLED.b))
+			var from_biome := Vector3(drawn.r, drawn.g, drawn.b).distance_to(Vector3(biome.r, biome.g, biome.b))
+			if map.settlement_of(cell):
+				settled += 1
+				wrong += int(from_bare >= from_biome)
+			else:
+				wild += 1
+				wrong += int(from_biome > 0.01)
+	assert_gt(settled, 50)
+	assert_gt(wild, 50)
+	assert_eq(wrong, 0)
+
+
 func test_you_can_walk_over_every_bridge() -> void:
 	var bridges := terrain.map.bridges
 	assert_gt(bridges.size(), 0)

@@ -23,7 +23,14 @@ You need Godot 4.5 (`godot` on your PATH).
 godot --path game
 ```
 
-You start on a placeholder test field. WASD moves, the mouse looks, Shift
+You start in the wilderness: an island 2 km across, new each time. To go back to
+a world, give its seed (F3 shows it), which can also be a word:
+
+```sh
+godot --path game -- --seed=42
+```
+
+WASD moves, the mouse looks, Shift
 sprints, Space jumps, and Esc frees the mouse (click to capture it again).
 Sprinting drains stamina and raises your scent.
 
@@ -31,6 +38,12 @@ F3 shows the scent overlay: an outline on the ground where each smell ends, and
 a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
 corpse, spoiled food, waste or a bloomed dead at your feet.
 6 puts strong perfume on you and 7 makes you 10 m sweatier.
+
+There's a flat field for trying out movement and scents:
+
+```sh
+godot --path game res://scenes/maps/field.tscn
+```
 
 A zombie that tracks you by smell is on its own test map:
 
@@ -40,6 +53,24 @@ godot --path game res://scenes/maps/scent_test.tscn
 
 You start there sweaty enough for it to smell you. The overlay shows what each
 zombie is doing and where it's heading, and 8 adds one in front of you.
+
+## World generation
+
+`game/sim/world_generator.gd` makes the whole wilderness from a seed, as plain
+data in a `WorldMap` (`game/sim/world_map.gd`): the ground, the water and the
+biome every 4 m. The same seed always gives the same world. The numbers to tune
+are at the top. `game/scenes/world/terrain.gd` draws it and makes it solid
+around the player.
+
+To see a world from above (north is up):
+
+```sh
+godot --headless --path game -s res://tools/world_map_image.gd -- --seed=42 --out=/tmp/world.png
+```
+
+A save holds only the seed, not the land, so changing the generator changes the
+land in every saved world. `test_world_generator.gd` fails when that happens:
+raise `SaveFile.VERSION` and update the fingerprint in the test.
 
 ## Running the tests
 

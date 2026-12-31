@@ -66,6 +66,12 @@ var zombies: Zombies:
 	set(value):
 		zombies = value
 		_list_keys()
+## Left out on a map that isn't made from a seed.
+var world_seed := 0:
+	set(value):
+		world_seed = value
+		%WorldLabel.text = "World %d" % value
+		%WorldLabel.visible = true
 var marks: Dictionary[String, Mark] = {}
 
 var on := false:

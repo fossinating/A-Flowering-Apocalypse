@@ -10,7 +10,7 @@ var body: PlayerBody
 
 
 func before_each() -> void:
-	main = load("res://scenes/main.tscn").instantiate()
+	main = load("res://scenes/maps/field.tscn").instantiate()
 	add_child_autofree(main)
 	player = main.get_node_or_null("Player")
 	if player == null:

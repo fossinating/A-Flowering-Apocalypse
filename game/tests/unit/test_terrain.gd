@@ -81,13 +81,12 @@ func test_ground_is_there_at_once_after_a_jump_across_the_world() -> void:
 func test_you_cannot_leave_the_world(p: Vector3 = use_parameters([
 	Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK,
 ])) -> void:
-	var edge := terrain.map.size / 2.0
-	player.global_position = p * (edge - 20.0)
+	var wall := terrain.map.size / 2.0 - Terrain.WALL_INSIDE_EDGE
+	player.global_position = p * (wall - 4.0)
 	player.basis = Basis.looking_at(p)
 	Input.action_press("move_forward")
-	await wait_physics_frames(300) # 20 m at walking speed
-	assert_lt(player.global_position.dot(p), edge)
-	assert_gt(player.global_position.dot(p), edge - 20.0, "it did walk")
+	await wait_physics_frames(180) # 12 m at walking speed, so 8 m past the wall
+	assert_between(player.global_position.dot(p), wall - 1.0, wall, "stopped at the wall")
 	assert_true(player.is_on_floor(), "wading")
 
 

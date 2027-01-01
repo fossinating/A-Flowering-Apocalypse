@@ -185,6 +185,7 @@
 		"setback": 1.5,
 		"walls": ["#9c5a48", "#a86f54", "#8a5146", "#d9cdb4", "#cfd3cc", "#c9b79a", "#b9c4c9"],
 		"roofs": ["#55504a"],
+		"sign": "#3f6b8a",
 		"rooms": {"S": "shop_floor", "B": "storeroom"},
 		"plan": [
 			"+D+-+-+-+",
@@ -208,6 +209,7 @@
 		"setback": 1.5,
 		"walls": ["#9c5a48", "#a86f54", "#8a5146", "#d9cdb4", "#cfd3cc", "#c9b79a", "#b9c4c9"],
 		"roofs": ["#55504a"],
+		"sign": "#4c8a4a",
 		"rooms": {"S": "grocery", "B": "storeroom"},
 		"plan": [
 			"+D+-+-+-+-+",
@@ -235,6 +237,7 @@
 		"setback": 1.5,
 		"walls": ["#c5d2c8", "#d9d9cf"],
 		"roofs": ["#55504a"],
+		"sign": "#2f8f6b",
 		"rooms": {"S": "pharmacy", "B": "storeroom"},
 		"plan": [
 			"+-+-+-+-+",
@@ -258,6 +261,7 @@
 		"setback": 2,
 		"walls": ["#d9cdb4", "#cfd3cc", "#c9b79a", "#b9c4c9", "#9c5a48", "#a86f54", "#8a5146"],
 		"roofs": ["#6b3f32", "#4a4f57", "#5b4636"],
+		"sign": "#7a3b2e",
 		"rooms": {"P": "bar", "K": "kitchen", "T": "bathroom"},
 		"plan": [
 			"+-+D+-+W+-+W+",
@@ -358,6 +362,7 @@
 		"setback": 1.5,
 		"walls": ["#9c5a48", "#a86f54", "#8a5146", "#a7a59d", "#8f9499", "#b5a78f"],
 		"roofs": ["#55504a"],
+		"sign": "#8a3f5a",
 		"rooms": {"S": "shop_floor", "B": "storeroom"},
 		"plan": [
 			"+D+-+-+-+-+",

@@ -153,6 +153,7 @@ func _redraw() -> void:
 	map.follow(player)
 	if world:
 		_name_nearest_place()
+		_name_inside()
 
 
 func _name_nearest_place() -> void:
@@ -165,6 +166,24 @@ func _name_nearest_place() -> void:
 		%PlaceLabel.text = "%s (%s), %d m %s, danger %d%%" % [
 			place.name, place.size_name(), roundi(way.length()), COMPASS[eighth], roundi(place.danger * 100),
 		]
+
+
+# The district, the building and the room, as far as there are any.
+func _name_inside() -> void:
+	var at := player.global_position
+	var parts := PackedStringArray()
+	var district := world.district_at(at)
+	if district != District.Kind.NONE:
+		var name_of := District.name_of(district)
+		parts.append(name_of.capitalize() + (" district" if district in [District.Kind.INDUSTRIAL, District.Kind.HOSPITAL, District.Kind.MALL] else ""))
+	var building := world.building_at(at)
+	if building:
+		parts.append(building.plan().name)
+		var room := building.room_at(at)
+		if room:
+			parts.append(room.type.replace("_", " "))
+	%InsideLabel.visible = not parts.is_empty()
+	%InsideLabel.text = ", ".join(parts)
 
 
 func _draw_mark(id: String) -> void:

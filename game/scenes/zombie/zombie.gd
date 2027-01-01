@@ -14,6 +14,11 @@ const OFF_ROUTE := 1.0 # metres
 const STALE := 0.1 # of its distance: a target that moves this far needs a new route
 const STALE_AT_LEAST := 0.5 # metres
 const ROUTE_EVERY := 0.25 # seconds between routes, at least
+# Hitting what's shut in its way.
+const BASH_EVERY := 1.0 # seconds
+const BASH_DAMAGE := 10.0
+const BASH_REACH := 1.5 # metres to what it's after, with a door between
+const BASH_LIFT := 0.8 # radians the arms go up
 const LEGS: Array[String] = ["upperleg.L", "upperleg.R"]
 const ARMS: Array[String] = ["upperarm.L", "upperarm.R"]
 
@@ -23,8 +28,14 @@ var mind: ZombieMind
 ## mesh is everywhere.
 var paths: ZombiePaths
 
+## What it can break. Null on a map without any.
+var doors: Doors
+
 var skeleton: Skeleton3D
 var _stride := 0.0
+
+var _bash_wait := 0.0 # seconds to the next hit
+var _bashing := false
 
 var _route := PackedVector3Array()
 var _next := 0 # the point of it being walked to
@@ -52,12 +63,40 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	move_and_slide()
 	mind.position = global_position
+	_bash(heading.normalized(), delta)
 
 	if heading:
 		rotation.y = rotate_toward(rotation.y, atan2(-heading.x, -heading.z), TURN_SPEED * delta)
 	var moved := get_real_velocity()
 	_stride += Vector2(moved.x, moved.z).length() * delta * STRIDE
 	_pose()
+
+
+# Hits the door or barricade it has walked into, or that stands between it and what
+# it's after, close by. Not when it's only wandering.
+func _bash(way: Vector3, delta: float) -> void:
+	_bash_wait -= delta
+	var door := _door_ahead(way) if doors and mind.state != ZombieMind.State.WANDER else null
+	if door and not _bashing:
+		_bash_wait = BASH_EVERY
+	_bashing = door != null
+	if door and _bash_wait <= 0.0:
+		_bash_wait = BASH_EVERY
+		doors.hit(door.key, BASH_DAMAGE)
+
+
+func _door_ahead(way: Vector3) -> DoorNode:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_collider() is DoorNode and -hit.get_normal().dot(way) > 0.5:
+			return hit.get_collider()
+	var to := mind.target - global_position
+	to.y = 0.0
+	if to.length() > BASH_REACH:
+		return null
+	var chest := global_position + Vector3.UP
+	var ray := PhysicsRayQueryParameters3D.create(chest, chest + to, 0xffffffff, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as DoorNode
 
 
 # Where to walk now: straight to the target over open ground, and by a route
@@ -120,10 +159,11 @@ func _flat(a: Vector3, b: Vector3) -> float:
 # The model has no animations: arms held out in front, everything swinging.
 func _pose() -> void:
 	var swing := sin(_stride)
+	var lift := BASH_LIFT * sin(PI * clampf(_bash_wait / BASH_EVERY, 0.0, 1.0)) if _bashing else 0.0
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
 		_turn_bone(LEGS[i], Quaternion(Vector3.RIGHT, side * swing * LEG_SWING))
-		_turn_bone(ARMS[i], Quaternion(Vector3.RIGHT, -side * swing * ARM_SWING) * Quaternion(Vector3.UP, side * PI / 2))
+		_turn_bone(ARMS[i], Quaternion(Vector3.RIGHT, lift - side * swing * ARM_SWING) * Quaternion(Vector3.UP, side * PI / 2))
 
 
 # Turns a bone from its rest, about the model's own axes.

@@ -17,6 +17,7 @@
 	"nails": {"name": "Nails", "category": "metal", "rarity": "common"},
 	"pipe": {"name": "Metal pipe", "category": "metal", "rarity": "uncommon"},
 	"gears": {"name": "Gears", "category": "metal", "rarity": "rare"},
+	"planks": {"name": "Planks", "category": "wood", "rarity": "common"},
 	"kitchen_knife": {"name": "Kitchen knife", "category": "tools", "rarity": "common"},
 	"hammer": {"name": "Hammer", "category": "tools", "rarity": "uncommon"},
 	"crowbar": {"name": "Crowbar", "category": "tools", "rarity": "rare"},

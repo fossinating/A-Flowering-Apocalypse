@@ -12,6 +12,9 @@ var storeys := 1
 var wall_colour := Color.WHITE
 var roof_colour := Color.WHITE
 var rooms: Array[Room] = []
+## What gets through each way through that can be shut (Doors sets it). Ones that
+## aren't here are open.
+var held: Dictionary[BuildingTemplate.Wall, float] = {}
 
 
 func plan() -> BuildingTemplate:
@@ -103,7 +106,7 @@ func _cross_grid(found: Array[Crossing], own: BuildingTemplate, a: Vector2, b: V
 func _through(own: BuildingTemplate, wall: BuildingTemplate.Wall, along: float) -> float:
 	var in_doorway := absf(along - BuildingTemplate.TILE / 2) <= BuildingTemplate.DOOR_WIDTH / 2
 	if ScentField.OPEN.has(wall.opening) and (wall.opening != BuildingTemplate.Opening.DOOR or in_doorway):
-		return ScentField.OPEN[wall.opening]
+		return ScentField.OPEN[wall.opening] * held.get(wall, 1.0)
 	if wall.outside:
 		return ScentField.through(own.material, own.thickness)
 	return ScentField.through(ScentField.INSIDE_MATERIAL, ScentField.INSIDE_THICKNESS)

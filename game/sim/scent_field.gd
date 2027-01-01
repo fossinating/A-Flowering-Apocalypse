@@ -30,7 +30,7 @@ const MATERIALS: Dictionary[String, float] = {
 	"metal": 0.59, "wood": 0.74, "plaster": 0.71, "brick": 0.67, "concrete": 0.63, "stone": 0.71,
 	"sealed": 0.32, # only for walls players build
 }
-## How much gets through an opening in a wall. One that isn't here, such as a
+## How much gets through an opening in a wall with nothing shut in it. One that isn't here, such as a
 ## window, counts as the wall it's in.
 const OPEN: Dictionary[BuildingTemplate.Opening, float] = {
 	BuildingTemplate.Opening.DOOR: 1.0, BuildingTemplate.Opening.GATE: 1.0,
@@ -95,6 +95,11 @@ func add_wall(id: String, wall: ScentWall) -> void:
 
 func remove_wall(id: String) -> void:
 	walls.erase(id)
+	_built += 1
+
+
+## Call it when a door or anything else in a building opens, shuts or breaks.
+func rebuilt() -> void:
 	_built += 1
 
 

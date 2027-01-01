@@ -142,3 +142,10 @@ func test_a_settlement_further_out_has_more_rare_things() -> void:
 	var near := Settlement.danger_of(TOWN, 0.0)
 	var far := Settlement.danger_of(TOWN, 1.0)
 	assert_gt(_share(_sample("drawers", "bedroom", NONE, TOWN, far), "rare"), _share(_sample("drawers", "bedroom", NONE, TOWN, near), "rare") * 1.1)
+
+
+func test_planks_turn_up_where_people_work_with_wood() -> void:
+	assert_eq(Item.kinds()["planks"].category, "wood")
+	for room: String in ["shed", "barn", "workshop", "warehouse", "factory", "boathouse"]:
+		assert_gt(LootTable.odds("crate", room, District.Kind.NONE).get("wood", 0.0), 0.0, room)
+	assert_false(LootTable.odds("crate", "kitchen", District.Kind.NONE).has("wood"))

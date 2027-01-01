@@ -15,6 +15,20 @@ var map: WorldMap:
 			_drop(building)
 		_waiting.clear()
 		_looked_from = Vector3.INF
+## Set before the map, or doorways stay empty.
+var doors: Doors:
+	set(value):
+		doors = value
+		doors.changed.connect(func(key: Vector2i) -> void:
+			if door_nodes.has(key):
+				door_nodes[key].refresh())
+		doors.struck.connect(func(key: Vector2i) -> void:
+			if door_nodes.has(key):
+				door_nodes[key].shake())
+		doors.replaced.connect(func() -> void:
+			for node: DoorNode in door_nodes.values():
+				node.refresh())
+var door_nodes: Dictionary[Vector2i, DoorNode] = {}
 var shown: Dictionary[Building, StaticBody3D] = {}
 
 var _waiting: Array[Building] = [] # the nearest last
@@ -56,11 +70,18 @@ func _show(building: Building) -> void:
 	var body := BuildingMesh.build(building)
 	body.transform = building.transform()
 	shown[building] = body
+	if doors:
+		for key in doors.keys_of(building):
+			door_nodes[key] = DoorNode.new(doors, key)
+			body.add_child(door_nodes[key])
 	add_child(body)
 
 
 func _drop(building: Building) -> void:
 	var body := shown[building]
 	shown.erase(building)
+	for child in body.get_children():
+		if child is DoorNode:
+			door_nodes.erase(child.key)
 	remove_child(body)
 	body.queue_free()

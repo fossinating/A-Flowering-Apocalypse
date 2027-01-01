@@ -14,6 +14,9 @@ const PATH := "res://data/buildings.json"
 const TILE := 2.0 # metres
 const WALL := 0.2
 const DOOR_WIDTH := 1.2
+const DOOR_TOP := 2.2
+const GATE_TOP := 2.6
+const TALL := 4.0 # a room this high has taller windows and gates
 const OPENINGS: Dictionary[String, Opening] = {
 	"-": Opening.NONE, "|": Opening.NONE, "W": Opening.WINDOW, "D": Opening.DOOR, "G": Opening.GATE,
 }
@@ -131,6 +134,17 @@ func breaks() -> PackedVector2Array:
 				found[corner(at)] = true
 		_breaks = PackedVector2Array(found.keys())
 	return _breaks
+
+
+## How high a way through goes, in metres.
+func opening_top(opening: Opening) -> float:
+	if opening == Opening.DOOR:
+		return DOOR_TOP
+	return maxf(GATE_TOP, minf(height - 1.5 if height >= TALL else 0.0, 3.6))
+
+
+func opening_width(opening: Opening) -> float:
+	return DOOR_WIDTH if opening == Opening.DOOR else TILE - WALL
 
 
 ## Metres, width and depth.

@@ -19,6 +19,7 @@ var scent := ScentField.new()
 var zombies := Zombies.new(scent)
 var containers := Containers.new()
 var pack := Pack.new()
+var doors := Doors.new()
 var zombie_nodes: Dictionary[String, Zombie] = {}
 
 @onready var _player: Player = $Player
@@ -27,7 +28,10 @@ var zombie_nodes: Dictionary[String, Zombie] = {}
 
 func _ready() -> void:
 	process_physics_priority = 1 # tick after the player and zombies have moved
+	doors.changed.connect(func(_key: Vector2i) -> void: scent.rebuilt())
+	doors.replaced.connect(scent.rebuilt)
 	if _terrain:
+		_terrain.buildings.doors = doors
 		sim = Simulation.new(pick_seed(OS.get_cmdline_user_args()))
 		_match_world()
 		_player.position = _terrain.map.spawn_point()
@@ -40,6 +44,7 @@ func _ready() -> void:
 	sim.add_system("zombies", zombies)
 	sim.add_system("containers", containers)
 	sim.add_system("pack", pack)
+	sim.add_system("doors", doors)
 	scent.add_body("player", _player.body.smell)
 	_player.body.smell.sweat = start_sweat
 	for at in zombies_at:
@@ -50,6 +55,12 @@ func _ready() -> void:
 		$Looter.terrain = _terrain
 		$Looter.containers = containers
 		$Looter.pack = pack
+	if has_node("DoorUser"):
+		$DoorUser.player = _player
+		$DoorUser.terrain = _terrain
+		$DoorUser.doors = doors
+		$DoorUser.pack = pack
+		$DoorUser.looter = $Looter
 	$ScentOverlay.field = scent
 	$ScentOverlay.player = _player
 	# Zombies need ground they can find their way over: open wilderness, or a
@@ -117,6 +128,7 @@ func _match_world() -> void:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
 		$ScentOverlay.world = _terrain.map
 		containers.world = _terrain.map
+		doors.world = _terrain.map
 		scent.world = _terrain.map
 	zombies.ground = _terrain.map
 	$ScentOverlay.ground = _terrain.map
@@ -137,6 +149,7 @@ func _match_zombies() -> void:
 			var zombie: Zombie = ZOMBIE.instantiate()
 			zombie.mind = zombies.minds[id]
 			zombie.paths = _terrain.paths if _terrain else null
+			zombie.doors = doors
 			zombie_nodes[id] = zombie
 			add_child(zombie)
 

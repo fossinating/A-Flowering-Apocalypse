@@ -4,7 +4,8 @@ extends RefCounted
 ## where it stands. When that stops, it searches where it last smelled it, then
 ## goes back to wandering.
 ##
-## It only says where to go and how fast. Whoever walks it there sets `position`.
+## It only says where to go and how fast. Whoever walks it there sets `position`:
+## its scene while it has a body, and `walk` while it hasn't.
 
 enum State { WANDER, TRACK, SEARCH }
 
@@ -19,8 +20,10 @@ const TRAVEL_SECONDS := 30 # to get to where the smell stopped, at most
 const SEARCH_TURN_SECONDS := 2 # on one spot before trying another
 const WANDER_TURN_SECONDS := 8
 
-## Where it is. Set by its scene each frame.
+## Where it is. Set by its scene each frame, if it has one.
 var position := Vector3.ZERO
+## Whether a scene walks it. Not saved.
+var has_body := false
 
 var state := State.WANDER
 ## Where it's going.
@@ -44,6 +47,12 @@ func speed() -> float:
 	if _distance_to(target) <= STOP_AT:
 		return 0.0
 	return SEARCH_SPEED if _arrived else TRACK_SPEED
+
+
+## Straight towards its target over the land, for a zombie without a body.
+func walk(ground: WorldMap, seconds: float) -> void:
+	var flat := Vector2(position.x, position.z).move_toward(Vector2(target.x, target.z), speed() * seconds)
+	position = ground.on_ground(Vector3(flat.x, 0, flat.y))
 
 
 func tick(field: ScentField, rng: RandomNumberGenerator) -> void:

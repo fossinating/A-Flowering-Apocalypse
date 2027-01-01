@@ -69,7 +69,7 @@ func pick_seed(args: PackedStringArray) -> int:
 func _match_world() -> void:
 	if _terrain.map == null or _terrain.map.world_seed != sim.world_seed:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
-		$ScentOverlay.world_seed = sim.world_seed
+		$ScentOverlay.world = _terrain.map
 	zombies.ground = _terrain.map
 	$ScentOverlay.ground = _terrain.map
 

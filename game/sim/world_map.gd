@@ -1,7 +1,8 @@
 class_name WorldMap
 extends RefCounted
-## The wilderness as plain data: a grid of points with the ground's height, the
-## water's surface and the biome at each. WorldGenerator fills it in from a seed.
+## The world as plain data: a grid of points with the ground's height, the water's
+## surface and the biome at each, and the settlements and roads on it.
+## WorldGenerator fills it in from a seed.
 ## The middle of the world is (0, 0), and the sea is at height 0.
 
 enum Biome { SEA, BEACH, LAKE, RIVER, MEADOW, FOREST, FARMLAND, HILLS }
@@ -9,6 +10,8 @@ enum Biome { SEA, BEACH, LAKE, RIVER, MEADOW, FOREST, FARMLAND, HILLS }
 const CELL := 4.0 # metres between points
 const NO_WATER := -1000.0
 const WATERY: Array[Biome] = [Biome.SEA, Biome.LAKE, Biome.RIVER]
+const ROAD_FAR := 20.0 # as far as the distance to a road is worked out
+const ROAD_HALF_WIDTH := 3.0
 const SPAWN_CLEARING := 3 # points around the spawn that must be dry and level
 const SPAWN_MAX_RISE := 1.5 # metres, over that distance
 const EDGE := 12.0 # metres of sea nobody can walk into
@@ -23,6 +26,17 @@ var biomes := PackedByteArray()
 var downstream := PackedInt32Array()
 ## The points down the middle of every river.
 var rivers := PackedInt32Array()
+## Where the player starts.
+var spawn_cell := -1
+var settlements: Array[Settlement] = []
+var roads: Array[Road] = []
+var bridges: Array[Bridge] = []
+## Metres from each point to the middle of the nearest kept road and the nearest
+## overgrown one, ROAD_FAR at most.
+var road_distance := PackedFloat32Array()
+var overgrown_distance := PackedFloat32Array()
+## Which settlement each point is the ground of: its number + 1, or 0 for none.
+var settled := PackedByteArray()
 
 
 func _init(p_seed: int, p_size: int) -> void:
@@ -35,6 +49,11 @@ func _init(p_seed: int, p_size: int) -> void:
 	biomes.resize(side * side)
 	downstream.resize(side * side)
 	downstream.fill(-1)
+	road_distance.resize(side * side)
+	road_distance.fill(ROAD_FAR)
+	overgrown_distance.resize(side * side)
+	overgrown_distance.fill(ROAD_FAR)
+	settled.resize(side * side)
 
 
 func is_water(cell: int) -> bool:
@@ -84,24 +103,70 @@ func on_ground(point: Vector3) -> Vector3:
 	return Vector3(x, height_at(x, z), z)
 
 
-func biome_at(x: float, z: float) -> Biome:
+## The nearest grid point.
+func cell_at(x: float, z: float) -> int:
 	var ix := clampi(roundi((x + size / 2.0) / CELL), 0, side - 1)
 	var iz := clampi(roundi((z + size / 2.0) / CELL), 0, side - 1)
-	return biomes[iz * side + ix] as Biome
+	return iz * side + ix
 
 
-## Dry, level ground as near the middle as there is.
+func biome_at(x: float, z: float) -> Biome:
+	return biomes[cell_at(x, z)] as Biome
+
+
+## Every grid point no further than `radius` from a place, height aside.
+func cells_within(place: Vector3, radius: float) -> PackedInt32Array:
+	var cells := PackedInt32Array()
+	var gx := (place.x + size / 2.0) / CELL
+	var gz := (place.z + size / 2.0) / CELL
+	var reach := radius / CELL
+	for z in range(maxi(ceili(gz - reach), 0), mini(floori(gz + reach), side - 1) + 1):
+		for x in range(maxi(ceili(gx - reach), 0), mini(floori(gx + reach), side - 1) + 1):
+			if Vector2(x - gx, z - gz).length_squared() <= reach * reach:
+				cells.append(z * side + x)
+	return cells
+
+
+## The settlement a grid point is the ground of, or null.
+func settlement_of(cell: int) -> Settlement:
+	return settlements[settled[cell] - 1] if settled[cell] > 0 else null
+
+
+## By its middle. Null where there are none.
+func nearest_settlement(place: Vector3) -> Settlement:
+	var nearest: Settlement = null
+	var least := INF
+	for settlement in settlements:
+		var far := Vector2(settlement.position.x - place.x, settlement.position.z - place.z).length()
+		if far < least:
+			least = far
+			nearest = settlement
+	return nearest
+
+
 func spawn_point() -> Vector3:
+	return point_of(spawn_cell)
+
+
+## Dry, level places to start, nearest the middle first, at least `apart` metres
+## from each other.
+func clearings(most: int, apart: float) -> PackedInt32Array:
+	var found := PackedInt32Array()
 	var middle := side / 2
 	for ring in middle - SPAWN_CLEARING:
 		for z in range(-ring, ring + 1):
 			for x in range(-ring, ring + 1):
-				if maxi(absi(x), absi(z)) == ring:
-					var cell := (middle + z) * side + middle + x
-					if _is_clearing(cell):
-						return point_of(cell)
-	push_error("World %d has nowhere to start" % world_seed)
-	return point_of(middle * side + middle)
+				if maxi(absi(x), absi(z)) != ring:
+					continue
+				var cell := (middle + z) * side + middle + x
+				var crowded := false
+				for other in found:
+					crowded = crowded or point_of(other).distance_to(point_of(cell)) < apart
+				if not crowded and _is_clearing(cell):
+					found.append(cell)
+					if found.size() == most:
+						return found
+	return found
 
 
 func _is_clearing(cell: int) -> bool:
@@ -115,8 +180,11 @@ func _is_clearing(cell: int) -> bool:
 
 ## The same for two worlds only if they are identical.
 func fingerprint() -> String:
+	var built := [spawn_cell]
+	for thing: RefCounted in settlements + roads + bridges:
+		built.append(thing.to_array())
 	var hashing := HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
-	for bytes: PackedByteArray in [heights.to_byte_array(), water.to_byte_array(), biomes]:
+	for bytes: PackedByteArray in [heights.to_byte_array(), water.to_byte_array(), biomes, var_to_bytes(built)]:
 		hashing.update(bytes)
 	return hashing.finish().hex_encode()

@@ -67,7 +67,19 @@ biome every 4 m. The same seed always gives the same world. The numbers to tune
 are at the top. `game/scenes/world/terrain.gd` draws it and makes it solid
 around the player.
 
-To see a world from above (north is up):
+Two more steps then add what people left behind:
+
+- `game/sim/settlement_planner.gd` picks the spawn, places the hamlets, towns and
+  cities (`map.settlements`) and levels their ground. How many there are, how far
+  apart, and how far from the spawn each size starts are at the top.
+- `game/sim/road_builder.gd` joins them with roads (`map.roads`) and bridges
+  (`map.bridges`). A road goes through cheap ground, so tune the costs at the top.
+
+`map.settlement_of(cell)`, `map.nearest_settlement(place)` and
+`map.road_distance[cell]` say what is where. F3 in the game names the nearest
+settlement, with its distance and danger.
+
+To see a world from above (north is up), with its settlements listed:
 
 ```sh
 godot --headless --path game -s res://tools/world_map_image.gd -- --seed=42 --out=/tmp/world.png

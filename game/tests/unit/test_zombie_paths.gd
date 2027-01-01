@@ -50,21 +50,25 @@ func _reaches(from: Vector3, to: Vector3) -> bool:
 
 # Loads the ground round a building, and waits (in real time: the map is put
 # together on other threads) until there's a way from outside it to its door and
-# the map has stopped changing: a building can lie across tiles, and the door's
-# may be in before the others.
+# the new tiles are joined up: a building can lie across tiles. That takes the
+# navigation server two rebuilds of the map, 0.15 s each with a city loaded. If no
+# tile was new there are none, so a map that's still for a second will do too.
 func _load_at(building: Building) -> Vector3:
+	var first := NavigationServer3D.map_get_iteration_id(_nav())
 	paths.load_around(building.position)
 	paths.finish(40.0)
 	var way := building.ways_in()[0]
 	var outside := way + _outward(building, way) * 2.0
-	var version := 0
-	var still := 0 # frames since the map last changed
-	for i in 300:
+	var version := first
+	var changed := Time.get_ticks_msec() # when the map last did
+	for i in 1000:
 		await wait_physics_frames(1)
 		var now := NavigationServer3D.map_get_iteration_id(_nav())
-		still = still + 1 if now == version else 0
-		version = now
-		if still >= 10 and _reaches(outside, way):
+		if now != version:
+			version = now
+			changed = Time.get_ticks_msec()
+		var joined := now >= first + 2 or Time.get_ticks_msec() - changed > 1000
+		if joined and _reaches(outside, way):
 			return outside
 		OS.delay_msec(10)
 	fail_test("no way to the door of the %s at %s" % [building.template, building.position])
@@ -123,6 +127,7 @@ func test_it_is_made_in_the_background_nearest_first() -> void:
 	assert_has(paths.making(), ZombiePaths.tile_of(at))
 	assert_false(paths.covers(at))
 	assert_true(await wait_until(func() -> bool:
+		OS.delay_msec(10) # it's made in real time, on other threads
 		paths.load_around(at)
 		return paths.covers(at), 20.0))
 	assert_eq(paths.settlement_at(at), 0)

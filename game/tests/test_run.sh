@@ -1,6 +1,7 @@
 #!/bin/sh
 # Tests run.sh itself: it must fail whenever a test fails or didn't run.
-# Each case runs in its own temporary copy of the project, all at once.
+# Each case runs in its own temporary copy of the project, all at once. The copies
+# keep only test_sample.gd: these check run.sh, not the game.
 # Usage: sh game/tests/test_run.sh
 set -u
 project=$(cd "$(dirname "$0")/.." && pwd)
@@ -14,7 +15,13 @@ start() {
 	cp -R "$project" "$tmp/$1/game"
 	rm -rf "$tmp/$1/game/.godot"
 	unit=$tmp/$1/game/tests/unit
-	[ "$1" = no_tests ] && rm -f "$unit"/*.gd "$unit"/*.uid
+	for file in "$unit"/*; do
+		case $1:${file##*/} in
+			no_tests:*) rm -f "$file" ;;
+			*:test_sample.gd*) ;;
+			*) rm -f "$file" ;;
+		esac
+	done
 	cat >"$tmp/$1/case.gd"
 	[ -s "$tmp/$1/case.gd" ] && cp "$tmp/$1/case.gd" "$unit/test_case.gd"
 	(

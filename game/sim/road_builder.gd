@@ -15,6 +15,7 @@ const ON_STEEP_SLOPE := 600.0 # times its fourth power
 const BY_WATER := 4.0
 const ON_RIVER := 16.0
 const BY_SPAWN := 60.0
+const ON_LOTS := 14.0 # where buildings go, so roads come in along the streets
 const SPAWN_CLEAR := 56.0 # metres
 
 const BRIDGE_ABOVE_WATER := 0.6 # the least, at each end
@@ -86,6 +87,9 @@ func _weigh_land() -> void:
 					cost += BY_WATER
 			_grid.set_point_solid(Vector2i(x, z), false)
 			_grid.set_point_weight_scale(Vector2i(x, z), cost)
+	for cell in _map.settled.size():
+		if _map.settled[cell] > 0 and not _grid.is_point_solid(_spot(cell)) and not _map.is_water(cell):
+			_grid.set_point_weight_scale(_spot(cell), ON_ROAD if _map.road_distance[cell] < 0.5 else ON_LOTS)
 	for cell in _map.cells_within(_map.spawn_point(), SPAWN_CLEAR):
 		if not _grid.is_point_solid(_spot(cell)):
 			_grid.set_point_weight_scale(_spot(cell), BY_SPAWN)
@@ -232,19 +236,6 @@ func _smooth(path: PackedInt32Array) -> PackedVector3Array:
 	return points
 
 
-# Measures how far the ground around it is from the road.
 func _mark(road: Road) -> void:
-	var distance := _map.overgrown_distance if road.overgrown else _map.road_distance
 	for i in range(1, road.points.size()):
-		var a := Vector2(road.points[i - 1].x, road.points[i - 1].z)
-		var b := Vector2(road.points[i].x, road.points[i].z)
-		var middle := (road.points[i - 1] + road.points[i]) / 2
-		for cell in _map.cells_within(middle, a.distance_to(b) / 2 + 3 * WorldMap.CELL):
-			if not _map.is_water(cell):
-				var at := _map.point_of(cell)
-				var here := Vector2(at.x, at.z)
-				distance[cell] = minf(distance[cell], here.distance_to(Geometry2D.get_closest_point_to_segment(here, a, b)))
-	if road.overgrown:
-		_map.overgrown_distance = distance
-	else:
-		_map.road_distance = distance
+		_map.mark_way(road.points[i - 1], road.points[i], road.overgrown)

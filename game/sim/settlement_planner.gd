@@ -18,7 +18,8 @@ const ROUGHNESS: Dictionary[Settlement.Size, float] = {
 	Settlement.Size.HAMLET: 3.0, Settlement.Size.TOWN: 6.0, Settlement.Size.CITY: 9.0,
 }
 const ROUGHER: Array[float] = [1.0, 1.7, 3.0]
-const CITY_WATERFRONT := 0.12 # of its ground may be water
+const CITY_WATERFRONT := 0.08 # of its ground may be water
+const CITY_WHOLE := 0.8 # of its ground must join up, so no river cuts it in two
 const TRIES := 1500
 const SPAWNS := 12 # starting points tried
 const SPAWNS_APART := 60.0
@@ -163,7 +164,28 @@ func _is_good_ground(at: Vector3, size: Settlement.Size, roughness: float) -> bo
 		high = maxf(high, _map.heights[cell])
 		if high - low > roughness:
 			return false
-	return true
+	return wet == 0 or _biggest_part(cells) >= cells.size() * CITY_WHOLE
+
+
+# How many dry points the biggest piece of joined-up ground has.
+func _biggest_part(cells: PackedInt32Array) -> int:
+	var left := {}
+	for cell in cells:
+		if not _map.is_water(cell):
+			left[cell] = true
+	var biggest := 0
+	while not left.is_empty():
+		var part := PackedInt32Array([left.keys()[0]])
+		left.erase(part[0])
+		var next := 0
+		while next < part.size():
+			var cell := part[next]
+			next += 1
+			for near: int in [cell - 1, cell + 1, cell - _map.side, cell + _map.side]:
+				if left.erase(near):
+					part.append(near)
+		biggest = maxi(biggest, part.size())
+	return biggest
 
 
 func _measure_from_water() -> void:

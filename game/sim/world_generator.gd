@@ -7,7 +7,8 @@ extends RefCounted
 ## way out (hollows fill up into lakes first), and where enough of it gathers
 ## there's a river. So rivers always run downhill.
 ##
-## SettlementPlanner and RoadBuilder then add what people left behind.
+## SettlementPlanner, StreetPlanner, RoadBuilder and BuildingPlacer then add what
+## people left behind.
 
 const DEFAULT_SIZE := 2048 # metres
 
@@ -75,7 +76,9 @@ func _run(world_seed: int, size: int) -> void:
 	_raise_banks()
 	_choose_biomes()
 	SettlementPlanner.plan(_map)
+	StreetPlanner.plan(_map)
 	RoadBuilder.build(_map)
+	BuildingPlacer.place(_map)
 
 
 func _noise(metres: float, octaves: int) -> FastNoiseLite:

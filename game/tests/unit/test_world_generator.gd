@@ -8,7 +8,7 @@ const LAND: Array[WorldMap.Biome] = [
 ]
 # The fingerprint of world 1. A change here means every seed now gives another
 # world, which moves the land under existing saves: raise SaveFile.VERSION with it.
-const WORLD_1 := "c5d8641680e766827213856750a6a3dc6d0dd37a2a64193d6ae145bb714d8ab6"
+const WORLD_1 := "1de98d3e54c95ce003ee087390f95334e35020df701caa891911ab7fa4d8a9c6"
 
 var worlds: Array[WorldMap] = []
 

@@ -214,7 +214,9 @@ A debug overlay draws the scent fields, so tuning is done by looking.
 - Size and danger scale with distance from spawn.
 - The player always spawns in the wilderness, with **at least one hamlet
   nearby and no city close**.
-- Settlements are assembled from **building and room templates**.
+- Settlements are assembled from **building and room templates**. Starting values:
+  4 to 7 buildings in a hamlet, 20 to 30 in a town, about 75 to 130 in a city,
+  which only has a port if it's on water. Only ground floors can be entered.
 - Containers draw from loot tables tied to the settlement size, the district
   and the room type.
 - Doors and barricades can be opened, broken or built.

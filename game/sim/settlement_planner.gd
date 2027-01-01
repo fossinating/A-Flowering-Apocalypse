@@ -18,7 +18,8 @@ const ROUGHNESS: Dictionary[Settlement.Size, float] = {
 	Settlement.Size.HAMLET: 3.0, Settlement.Size.TOWN: 6.0, Settlement.Size.CITY: 9.0,
 }
 const ROUGHER: Array[float] = [1.0, 1.7, 3.0]
-const CITY_WATERFRONT := 0.12 # of its ground may be water
+const CITY_WATERFRONT := 0.08 # of its ground may be water
+const CITY_WHOLE := 0.8 # of its ground must join up, so no river cuts it in two
 const TRIES := 1500
 const SPAWNS := 12 # starting points tried
 const SPAWNS_APART := 60.0
@@ -148,6 +149,8 @@ func _is_good_ground(at: Vector3, size: Settlement.Size, roughness: float) -> bo
 	var reach := Settlement.RADIUS[size] + 2 * WorldMap.CELL
 	if maxf(absf(at.x), absf(at.z)) + reach > _map.size / 2.0:
 		return false
+	if _is_rough_at_a_glance(at, reach - WorldMap.CELL, roughness):
+		return false
 	var cells := _map.cells_within(at, reach)
 	var most_wet := int(cells.size() * CITY_WATERFRONT) if size == Settlement.Size.CITY else 0
 	var wet := 0
@@ -163,7 +166,40 @@ func _is_good_ground(at: Vector3, size: Settlement.Size, roughness: float) -> bo
 		high = maxf(high, _map.heights[cell])
 		if high - low > roughness:
 			return false
-	return true
+	return wet == 0 or _joined_up(_map.cell_at(at.x, at.z), cells) >= cells.size() * CITY_WHOLE
+
+
+# A few points are enough to turn most places down, and far quicker than all.
+func _is_rough_at_a_glance(at: Vector3, reach: float, roughness: float) -> bool:
+	var low := INF
+	var high := -INF
+	for ring: float in [0.35, 0.7, 1.0]:
+		for eighth in 8:
+			var out := Vector2.from_angle(eighth * TAU / 8) * reach * ring
+			var cell := _map.cell_at(at.x + out.x, at.z + out.y)
+			if not _map.is_water(cell):
+				low = minf(low, _map.heights[cell])
+				high = maxf(high, _map.heights[cell])
+	return high - low > roughness
+
+
+# How many dry points you can reach from `middle` without leaving `cells`.
+func _joined_up(middle: int, cells: PackedInt32Array) -> int:
+	var open := PackedByteArray()
+	open.resize(_map.biomes.size())
+	for cell in cells:
+		open[cell] = int(not _map.is_water(cell))
+	var part := PackedInt32Array([middle])
+	open[middle] = 0
+	var next := 0
+	while next < part.size():
+		var cell := part[next]
+		next += 1
+		for near: int in [cell - 1, cell + 1, cell - _map.side, cell + _map.side]:
+			if open[near]:
+				open[near] = 0
+				part.append(near)
+	return part.size()
 
 
 func _measure_from_water() -> void:

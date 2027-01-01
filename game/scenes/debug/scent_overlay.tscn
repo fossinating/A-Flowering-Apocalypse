@@ -72,6 +72,13 @@ layout_mode = 2
 label_settings = SubResource("label")
 autowrap_mode = 3
 
+[node name="InsideLabel" type="Label" parent="Panel/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+label_settings = SubResource("label")
+autowrap_mode = 3
+
 [node name="WindLabel" type="Label" parent="Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2

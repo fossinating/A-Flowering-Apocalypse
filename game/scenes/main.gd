@@ -11,6 +11,8 @@ const ZOMBIE := preload("res://scenes/zombie/zombie.tscn")
 @export var zombies_at: Array[Vector3] = []
 ## Which world to make, on a map with terrain. 0 picks a new one each time.
 @export var start_seed := 0
+## Start in the nearest "hamlet", "town" or "city" instead of in the wild.
+@export var start_at := ""
 
 var sim := Simulation.new()
 var scent := ScentField.new()
@@ -27,6 +29,9 @@ func _ready() -> void:
 		sim = Simulation.new(pick_seed(OS.get_cmdline_user_args()))
 		_match_world()
 		_player.position = _terrain.map.spawn_point()
+		var place := pick_place(OS.get_cmdline_user_args())
+		if place != "":
+			_start_in(place)
 		_terrain.load_around(_player.position)
 	sim.add_system("player_body", _player.body)
 	sim.add_system("scent", scent)
@@ -62,6 +67,38 @@ func pick_seed(args: PackedStringArray) -> int:
 			var asked := arg.trim_prefix("--seed=")
 			return asked.to_int() if asked.is_valid_int() else asked.hash()
 	return start_seed if start_seed != 0 else randi()
+
+
+## Where to start, asked for with `-- --at=`, or the scene's own.
+func pick_place(args: PackedStringArray) -> String:
+	for arg in args:
+		if arg.begins_with("--at="):
+			return arg.trim_prefix("--at=")
+	return start_at
+
+
+# Stands the player in the street nearest the middle of the nearest settlement of
+# that size, looking along it.
+func _start_in(size_name: String) -> void:
+	var map := _terrain.map
+	var found: Settlement = null
+	for settlement in map.settlements:
+		if settlement.size_name() == size_name and (found == null
+				or settlement.position.distance_to(map.spawn_point()) < found.position.distance_to(map.spawn_point())):
+			found = settlement
+	if found == null:
+		push_warning("World %d has no %s to start in" % [map.world_seed, size_name])
+		return
+	var number := map.settlements.find(found)
+	var best := Vector3.INF
+	for street in map.streets:
+		if street.settlement != number:
+			continue
+		var near := Geometry3D.get_closest_point_to_segment(found.position, street.from, street.to)
+		if near.distance_to(found.position) < best.distance_to(found.position):
+			best = near
+			_player.basis = Basis.looking_at((street.to - street.from) * Vector3(1, 0, 1))
+	_player.position = Vector3(best.x, map.height_at(best.x, best.z), best.z)
 
 
 # The simulation's own world, also after a load.

@@ -1,7 +1,8 @@
 class_name WorldMap
 extends RefCounted
 ## The world as plain data: a grid of points with the ground's height, the water's
-## surface and the biome at each, and the settlements and roads on it.
+## surface and the biome at each, and the settlements, streets, buildings and roads
+## on it.
 ## WorldGenerator fills it in from a seed.
 ## The middle of the world is (0, 0), and the sea is at height 0.
 
@@ -36,6 +37,10 @@ var road_distance := PackedFloat32Array()
 var overgrown_distance := PackedFloat32Array()
 ## Which settlement each point is the ground of: its number + 1, or 0 for none.
 var settled := PackedByteArray()
+var streets: Array[Street] = []
+var buildings: Array[Building] = []
+## Which part of a city each point is in: a District.Kind.
+var districts := PackedByteArray()
 
 
 func _init(p_seed: int, p_size: int) -> void:
@@ -53,6 +58,7 @@ func _init(p_seed: int, p_size: int) -> void:
 	overgrown_distance.resize(side * side)
 	overgrown_distance.fill(ROAD_FAR)
 	settled.resize(side * side)
+	districts.resize(side * side)
 
 
 func is_water(cell: int) -> bool:
@@ -135,6 +141,34 @@ func nearest_settlement(place: Vector3) -> Settlement:
 	return nearest
 
 
+func district_at(place: Vector3) -> District.Kind:
+	return districts[cell_at(place.x, place.z)] as District.Kind
+
+
+## The building a place is in, height aside, or null.
+func building_at(place: Vector3) -> Building:
+	for building in buildings:
+		if building.footprint().has_point(Vector2(place.x, place.z)):
+			return building
+	return null
+
+
+## Works out how far the ground around a stretch of road or street is from it.
+func mark_way(from: Vector3, to: Vector3, overgrown := false) -> void:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for cell in cells_within((from + to) / 2, a.distance_to(b) / 2 + 3 * CELL):
+		if is_water(cell):
+			continue
+		var at := point_of(cell)
+		var here := Vector2(at.x, at.z)
+		var far := here.distance_to(Geometry2D.get_closest_point_to_segment(here, a, b))
+		if overgrown:
+			overgrown_distance[cell] = minf(overgrown_distance[cell], far)
+		else:
+			road_distance[cell] = minf(road_distance[cell], far)
+
+
 func spawn_point() -> Vector3:
 	return point_of(spawn_cell)
 
@@ -172,10 +206,10 @@ func _is_clearing(cell: int) -> bool:
 ## The same for two worlds only if they are identical.
 func fingerprint() -> String:
 	var built := [spawn_cell]
-	for thing: RefCounted in settlements + roads + bridges:
+	for thing: RefCounted in settlements + roads + bridges + streets + buildings:
 		built.append(thing.to_array())
 	var hashing := HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
-	for bytes: PackedByteArray in [heights.to_byte_array(), water.to_byte_array(), biomes, var_to_bytes(built)]:
+	for bytes: PackedByteArray in [heights.to_byte_array(), water.to_byte_array(), biomes, districts, var_to_bytes(built)]:
 		hashing.update(bytes)
 	return hashing.finish().hex_encode()

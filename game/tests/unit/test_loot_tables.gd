@@ -67,6 +67,13 @@ func test_every_container_standing_anywhere_can_hold_something() -> void:
 		assert_false(LootTable.odds(pair[0], pair[1], NONE).is_empty(), "%s in a %s" % pair)
 
 
+func test_every_room_in_the_tables_has_something_to_search() -> void:
+	var searched := _used().map(func(pair: Array) -> String: return pair[1])
+	for room: String in LootTable.data().rooms:
+		assert_has(searched, room)
+	assert_has(LootTable.data().rooms, "bathroom")
+
+
 func test_every_item_turns_up_somewhere() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1

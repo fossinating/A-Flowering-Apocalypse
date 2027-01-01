@@ -40,6 +40,10 @@ WASD moves, the mouse looks, Shift
 sprints, Space jumps, and Esc frees the mouse (click to capture it again).
 Sprinting drains stamina and raises your scent.
 
+Look at a cupboard, shelf, desk or the like from close by and E searches it. The
+mouse wheel then picks, E takes one, R takes everything, and Esc or walking away
+closes it.
+
 F3 shows the scent overlay: an outline on the ground where each smell ends, and
 a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
 corpse, spoiled food, waste or a bloomed dead at your feet.
@@ -95,6 +99,26 @@ templates in `game/data`:
 `test_building_templates.gd` says what's wrong with a plan. `map.building_at(place)`,
 `building.room_at(place)` and `map.district_at(place)` say where you are. Only the
 ground floor can be entered.
+
+### Loot
+
+What's in a container depends on where it is. `game/data/loot.json` has the numbers:
+
+- `containers`: the furniture you can search, how many things fit (`rolls`) and which
+  categories of item it can hold.
+- `rooms`: how likely each category is in each type of room.
+- `districts`: what a city district multiplies those by.
+- `settlements`: for each size, how often a container is `empty`, what the `amount` is
+  multiplied by, and how likely each rarity is. Settlements further from the spawn
+  have more rare things.
+
+`game/data/items.json` lists the items with their category and rarity.
+`game/sim/loot_table.gd` does the rolling, and `game/sim/containers.gd` keeps what's
+left in each container. To see the average loot by settlement, district and room:
+
+```sh
+sh game/tests/run.sh -gselect=test_containers
+```
 
 To see a world from above (north is up), with its settlements listed:
 

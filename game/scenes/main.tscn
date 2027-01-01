@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3"]
 [ext_resource type="Script" path="res://scenes/world/terrain.gd" id="4"]
 [ext_resource type="PackedScene" path="res://scenes/debug/scent_overlay.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/player/looter.tscn" id="6"]
 
 [sub_resource type="Environment" id="env"]
 background_mode = 1
@@ -36,3 +37,5 @@ script = ExtResource("4")
 [node name="HUD" parent="." instance=ExtResource("3")]
 
 [node name="ScentOverlay" parent="." instance=ExtResource("5")]
+
+[node name="Looter" parent="." instance=ExtResource("6")]

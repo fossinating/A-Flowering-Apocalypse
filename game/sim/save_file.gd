@@ -7,7 +7,7 @@ extends RefCounted
 ## Every failure returns an Error and pushes a message saying what went wrong.
 
 ## Raise it when saved state changes shape. Other versions are refused.
-const VERSION := 5
+const VERSION := 6
 
 const _MAGIC := "FAPO"
 const _HASH_AT := 8

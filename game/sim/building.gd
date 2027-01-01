@@ -59,6 +59,18 @@ func room_at(place: Vector3) -> Room:
 	return null
 
 
+## The furniture at a place, as [its room's number, its own], or (-1, -1).
+func furniture_at(place: Vector3) -> Vector2i:
+	var inside := transform().affine_inverse() * place
+	var flat := Vector2(inside.x, inside.z)
+	for r in rooms.size():
+		for f in rooms[r].furniture.size():
+			var item := rooms[r].furniture[f]
+			if inside.y >= 0 and inside.y <= item.size().y + 0.01 and item.footprint().grow(0.01).has_point(flat):
+				return Vector2i(r, f)
+	return Vector2i(-1, -1)
+
+
 func to_array() -> Array:
 	return [template, settlement, district, position, turns, storeys, wall_colour, roof_colour,
 		rooms.map(func(room: Room) -> Array: return room.to_array())]

@@ -73,6 +73,15 @@ func test_every_effect_changes_how_far_away_it_is_smelled() -> void:
 		["Nose upwind", sweaty, func() -> void: field.wind = Vector2(1, 0), 40.0, 20.0, WEST],
 		["Nose across the wind", sweaty, func() -> void: field.wind = Vector2(1, 0), 40.0, 40.0, Vector3.BACK],
 		["Nose downwind, half strength", sweaty, func() -> void: field.wind = Vector2(0.5, 0), 40.0, 50.0, EAST],
+		["WALLS, one 4 m east of a cooking fire"],
+		["Metal sheet, 5 cm", fire, _wall_east.bind("metal", 0.05), 30.0, 24.0, EAST],
+		["Wood, 10 cm", fire, _wall_east.bind("wood", 0.1), 30.0, 23.2, EAST],
+		["Plaster, 20 cm", fire, _wall_east.bind("plaster", 0.2), 30.0, 17.1, EAST],
+		["Concrete, 25 cm", fire, _wall_east.bind("concrete", 0.25), 30.0, 12.2, EAST],
+		["Brick, 30 cm", fire, _wall_east.bind("brick", 0.3), 30.0, 11.8, EAST],
+		["Stone, 50 cm", fire, _wall_east.bind("stone", 0.5), 30.0, 8.7, EAST],
+		["Sealed, 20 cm", fire, _wall_east.bind("sealed", 0.2), 30.0, 6.6, EAST],
+		["Behind the nose", fire, _wall_east.bind("stone", 0.5), 30.0, 30.0, WEST],
 	]
 	print("\n  %-32s %8s %8s" % ["Smelled from (metres)", "before", "after"])
 	for row: Array in rows:
@@ -219,3 +228,178 @@ func test_a_loaded_field_carries_on_exactly() -> void:
 func test_says_what_kind_of_thing_each_scent_is() -> void:
 	assert_eq(field.kind_of(field.add_source("waste", Vector3.ZERO)), "waste")
 	assert_eq(field.kind_of("player"), "body")
+
+
+# A wall across the way east of the origin.
+func _wall_east(material: String, thickness: float) -> void:
+	field.add_wall("wall", ScentWall.new(Vector3(4, 0, -20), Vector3(4, 0, 20), material, thickness))
+
+
+# A world with nothing in it but one building at the origin.
+func _build(template: String, turns := 0) -> Building:
+	var map := WorldMap.new(1, 200)
+	var building := Building.new()
+	building.template = template
+	building.turns = turns
+	map.buildings.append(building)
+	field.world = map
+	return building
+
+
+func _thick_plaster() -> float:
+	return ScentField.through("plaster", 0.2)
+
+
+func test_a_smell_indoors_reaches_less_far_outside() -> void:
+	var fire := field.add_source("cooking_fire", Vector3(0, 0, 1.5))
+	assert_almost_eq(field.reach(fire, EAST), 30.0, 0.001, "nothing built")
+	_build("cottage")
+	assert_almost_eq(field.reach(fire, EAST), 4.0 + 26.0 * _thick_plaster(), 0.001)
+	field.world = null
+	assert_almost_eq(field.reach(fire, EAST), 30.0, 0.001)
+
+
+func test_a_doorway_lets_it_out_and_a_window_does_not() -> void:
+	_build("cottage")
+	var fire := field.add_source("cooking_fire", Vector3(-1, 0, 1.5))
+	assert_almost_eq(field.reach(fire, Vector3.BACK), 30.0, 0.001, "south, through the front door")
+	assert_almost_eq(field.reach(fire, Vector3.FORWARD), 5.5 + 24.5 * _thick_plaster(), 0.001,
+			"north, through the doorway inside and then a window")
+
+
+func test_a_smell_outdoors_is_fainter_indoors() -> void:
+	_build("cottage")
+	var fire := field.add_source("cooking_fire", Vector3(22, 0, 1.5))
+	var far := 18.0 + 12.0 * _thick_plaster() # ends inside the house
+	assert_eq(field.smell_at(Vector3(22 - far + 0.1, 0, 1.5)).strongest, fire)
+	assert_eq(field.smell_at(Vector3(22 - far - 0.1, 0, 1.5)).strongest, "")
+
+
+func test_a_house_in_the_way_counts_both_its_walls() -> void:
+	_build("cottage")
+	var fire := field.add_source("cooking_fire", Vector3(5, 0, 1.5))
+	field.wind = Vector2(-1, 0)
+	var left := ((45.0 - 1.0) * _thick_plaster() - 8.0) * _thick_plaster()
+	assert_almost_eq(field.reach(fire, WEST), 9.0 + left, 0.001)
+
+
+func test_a_nose_indoors_smells_by_the_walls_between() -> void:
+	_build("cottage")
+	field.add_source("cooking_fire", Vector3(0, 0, 1.5))
+	assert_almost_eq(field.smell_at(Vector3(2, 0, 1.5)).total, 15.0, 0.001, "in the same room")
+	assert_almost_eq(field.smell_at(Vector3(8, 0, 1.5)).total, (4.0 + 26.0 * _thick_plaster()) / 8.0, 0.001, "outside")
+	field.remove("cooking_fire_1")
+	field.add_source("cooking_fire", Vector3(-3, 0, -2))
+	var next_door := 3.0 + 27.0 * ScentField.through("plaster", 0.1)
+	assert_almost_eq(field.smell_at(Vector3(3, 0, -2)).total, next_door / 6.0, 0.001, "in the next room")
+
+
+func test_thicker_and_better_walls_hold_more_in() -> void:
+	var fire := field.add_source("cooking_fire", Vector3(0, 0, 1.5))
+	var reached: Array[float] = []
+	for template: String in ["shed", "cottage", "church"]:
+		_build(template)
+		reached.append(field.reach(fire, EAST))
+	assert_gt(reached[0], reached[1], "a shed and a cottage")
+	assert_gt(reached[1], reached[2], "a cottage and a church")
+	field.world = null
+	_wall_east("wood", 0.1)
+	var thin := field.reach(fire, EAST)
+	_wall_east("wood", 0.3)
+	assert_lt(field.reach(fire, EAST), thin)
+	field.remove_wall("wall")
+	assert_almost_eq(field.reach(fire, EAST), 30.0, 0.001, "taken down")
+
+
+func test_a_body_indoors_is_hidden_the_same_way() -> void:
+	_build("cottage")
+	body.position = Vector3(0, 0, 1.5)
+	body.sweat = 40.0
+	assert_almost_eq(field.reach("player", EAST), 4.0 + 36.0 * _thick_plaster(), 0.001)
+
+
+func test_the_reach_is_where_a_nose_stops_smelling_it(turns: int = use_parameters([0, 1, 2, 3])) -> void:
+	_build("cottage", turns)
+	field.wind = Vector2(0.4, -0.3)
+	_wall_east("brick", 0.3)
+	for source: Vector3 in [Vector3(0.7, 0, 1.3), Vector3(-9, 0, -3)]:
+		var fire := field.add_source("cooking_fire", source)
+		var wrong := PackedInt32Array()
+		for i in 72:
+			var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + 0.3) / 72)
+			var far := field.reach(fire, direction)
+			var inside: String = field.smell_at(source + direction * (far - 0.01), "player").strongest
+			var outside: String = field.smell_at(source + direction * (far + 0.01), "player").strongest
+			if inside != fire or outside != "":
+				wrong.append(i)
+		assert_eq(wrong, PackedInt32Array(), "from %s" % source)
+		field.remove(fire)
+
+
+func test_the_outline_is_the_reach_all_the_way_round(turns: int = use_parameters([0, 1, 2, 3])) -> void:
+	var building := _build("cottage", turns)
+	field.wind = Vector2(0.4, -0.3)
+	_wall_east("brick", 0.3)
+	var source := building.transform() * Vector3(0.7, 0, 1.3)
+	var fire := field.add_source("cooking_fire", source)
+	var outline := field.outline(fire)
+	assert_gt(outline.size(), 96, "more where the walls are")
+	var last := -1.0
+	var wrong := 0
+	var unordered := 0
+	for offset in outline:
+		var angle := fposmod(atan2(-offset.z, offset.x), TAU)
+		unordered += int(angle < last - 0.000001)
+		last = angle
+		wrong += int(absf(field.reach(fire, offset) - offset.length()) > 0.01)
+	assert_eq(unordered, 0, "in order of angle")
+	assert_eq(wrong, 0, "each point is as far as it reaches that way")
+
+
+func test_the_outline_does_not_miss_a_narrow_doorway() -> void:
+	_build("cottage")
+	var fire := field.add_source("cooking_fire", Vector3(-1, 0, 1.5))
+	var longest := 0.0
+	for offset in field.outline(fire, 5): # none of the five goes through the door
+		if offset.z > 0.0 and offset.length() > longest:
+			longest = offset.length()
+	assert_almost_eq(longest, 30.0, 0.01)
+
+
+func test_what_cannot_be_smelled_has_no_outline() -> void:
+	var fire := field.add_source("cooking_fire", Vector3.ZERO)
+	field.set_lit(fire, false)
+	assert_eq(field.outline(fire).size(), 0)
+
+
+func test_an_outline_is_kept_until_something_changes() -> void:
+	_build("church")
+	body.position = Vector3(0.5, 0, 1.5)
+	body.sweat = 40.0
+	var start := Time.get_ticks_usec()
+	var first := field.outline("player")
+	var once := Time.get_ticks_usec() - start
+	start = Time.get_ticks_usec()
+	for i in 50:
+		assert_eq(field.outline("player").size(), first.size())
+	assert_lt(Time.get_ticks_usec() - start, once * 10, "not worked out again each time")
+
+
+func test_a_kept_outline_is_not_shown_once_it_is_wrong(change: String = use_parameters([
+	"position", "scent", "wind", "wall added", "wall removed", "world", "bloom",
+])) -> void:
+	body.sweat = 20.0
+	if change == "wall removed":
+		_wall_east("stone", 0.5)
+	if change == "position": # built beforehand, so only the move can tell
+		field.add_wall("w", ScentWall.new(Vector3(-9, 0, 5), Vector3(9, 0, 5), "stone", 0.5))
+	var before := field.outline("player")
+	match change:
+		"position": body.position = Vector3(0, 0, 3)
+		"scent": body.sweat = 25.0
+		"wind": field.wind = Vector2(0.5, 0)
+		"wall added": _wall_east("stone", 0.5)
+		"wall removed": field.remove_wall("wall")
+		"world": _build("cottage")
+		"bloom": field.add_source("bloomed_dead", Vector3(3, 0, 0))
+	assert_ne(field.outline("player"), before)

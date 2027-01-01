@@ -33,6 +33,7 @@ const GAPS: Dictionary[District.Kind, Vector2] = {
 }
 
 const APART := 2.5 # metres, at least
+const AROUND := 0.1 # metres of level, dry ground outside the walls
 const OFF_ROAD := 1.0 # from its edge, at least
 const UNEVEN := 0.25 # metres the ground under one may rise and fall
 const FLOOR_ABOVE := 0.05 # the highest ground under it
@@ -201,7 +202,7 @@ func _try(lot: Lot, id: String, kind: District.Kind) -> Building:
 	for other in _own:
 		if area.grow(APART).intersects(other.footprint()):
 			return null
-	var floor_height := _floor_for(area)
+	var floor_height := _floor_for(area.grow(template.thickness / 2 + AROUND))
 	if floor_height == -INF:
 		return null
 	building.position.y = floor_height
@@ -214,8 +215,7 @@ func _try(lot: Lot, id: String, kind: District.Kind) -> Building:
 
 
 # How high its floor should be, or -INF where it can't stand.
-func _floor_for(area: Rect2) -> float:
-	var edge := area.grow(BuildingTemplate.WALL)
+func _floor_for(edge: Rect2) -> float:
 	var middle := Vector2(_settlement.position.x, _settlement.position.z)
 	for corner: Vector2 in [edge.position, edge.end, Vector2(edge.position.x, edge.end.y), Vector2(edge.end.x, edge.position.y)]:
 		if corner.distance_to(middle) > _settlement.radius:

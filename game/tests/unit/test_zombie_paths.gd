@@ -148,3 +148,81 @@ func test_open_country_is_not_covered() -> void:
 	paths.finish()
 	assert_false(paths.covers(spawn))
 	assert_eq(paths.settlement_at(spawn), -1)
+
+
+# The walls of a building as they stand, in metres from its middle.
+func _walls(building: Building) -> Array[Rect2]:
+	var plan := building.plan()
+	var rects: Array[Rect2] = []
+	for wall in plan.walls:
+		var thick := plan.thickness if wall.outside else ScentField.INSIDE_THICKNESS
+		var gap := 0.0
+		if wall.opening == BuildingTemplate.Opening.DOOR:
+			gap = BuildingTemplate.DOOR_WIDTH
+		elif wall.opening == BuildingTemplate.Opening.GATE:
+			gap = 1.8
+		var side := (BuildingTemplate.TILE - gap) / 2
+		# Past a corner of the grid only as far as a wall running across it does.
+		var next := wall.at + (Vector2i(1, 0) if wall.along_x else Vector2i(0, 1))
+		var from := -_across(plan, wall.at, wall.along_x)
+		var to := BuildingTemplate.TILE + _across(plan, next, wall.along_x)
+		var spans := [Vector2(from, to)]
+		if gap > 0.0:
+			spans = [Vector2(from, maxf(side, -from)), Vector2(minf(side + gap, 2 * BuildingTemplate.TILE - to), to)]
+		var a := plan.corner(wall.at)
+		for span: Vector2 in spans:
+			if wall.along_x:
+				rects.append(Rect2(a.x + span.x, a.y - thick / 2, span.y - span.x, thick))
+			else:
+				rects.append(Rect2(a.x - thick / 2, a.y + span.x, thick, span.y - span.x))
+	return rects
+
+
+# Half the thickest wall running across a corner of the grid, or 0.
+func _across(plan: BuildingTemplate, at: Vector2i, along_x: bool) -> float:
+	var half := 0.0
+	for wall: BuildingTemplate.Wall in [plan.wall_at(at, not along_x), plan.wall_at(at - (Vector2i(0, 1) if along_x else Vector2i(1, 0)), not along_x)]:
+		if wall:
+			half = maxf(half, (plan.thickness if wall.outside else ScentField.INSIDE_THICKNESS) / 2)
+	return half
+
+
+# How near a route comes to any wall, in metres.
+func _nearest_wall(building: Building, path: PackedVector3Array) -> float:
+	var walls := _walls(building)
+	var local := building.transform().affine_inverse()
+	var nearest := INF
+	for i in path.size() - 1:
+		var steps := ceili(path[i].distance_to(path[i + 1]) / 0.05) + 1
+		for step in steps + 1:
+			var at := local * path[i].lerp(path[i + 1], step / float(steps))
+			var point := Vector2(at.x, at.z)
+			for wall in walls:
+				nearest = minf(nearest, point.distance_to(point.clamp(wall.position, wall.end)))
+	return nearest
+
+
+# The map keeps AGENT_RADIUS from walls, less what's lost at corners straightening its
+# edges (edge_max_error, in cells) and half a cell. Nearer than that and it has the
+# walls wrong, thick or thin: sheet metal is thinner than one of its cells.
+func test_routes_keep_clear_of_walls() -> void:
+	var least := -1.0
+	for building in _one_of_each():
+		var outside: Vector3 = await _load_at(building)
+		if least < 0.0:
+			var baked := ZombiePaths.bake(map, ZombiePaths.tile_of(building.position), [])
+			least = ZombiePaths.AGENT_RADIUS - (baked.edge_max_error + 0.5) * ZombiePaths.CELL
+		var extent := building.plan().extent() / 2
+		var targets: Array[Vector3] = []
+		for room in building.rooms:
+			var middle := room.rect.get_center()
+			targets.append(building.transform() * Vector3(middle.x, 0, middle.y))
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var beyond := corner * (extent + Vector2.ONE * 1.5)
+			targets.append(building.transform() * Vector3(beyond.x, 0, beyond.y))
+		var nearest := INF
+		for from: Vector3 in [outside] + targets:
+			for to in targets:
+				if from != to:
+					nearest = minf(nearest, _nearest_wall(building, _path(from, to)))
+		assert_gt(nearest, least, building.template)

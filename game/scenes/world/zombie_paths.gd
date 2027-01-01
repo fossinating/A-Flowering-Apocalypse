@@ -14,6 +14,8 @@ const LOAD_WITHIN := 320.0 # as far as Terrain
 const UNLOAD_BEYOND := 370.0
 const AT_ONCE := 2 # tiles being made at a time
 const MARGIN := 4.0 # metres round a building that is covered
+# Walls count as this thick at least: a thinner one can fall between two cells.
+const THINNEST := 2 * CELL
 
 
 ## One tile being made on another thread.
@@ -238,7 +240,7 @@ static func _add_ground(source: NavigationMeshSourceGeometryData3D, map: WorldMa
 static func _add_building(source: NavigationMeshSourceGeometryData3D, building: Building) -> void:
 	var plan := building.plan()
 	var place := building.transform()
-	var half := plan.extent() / 2 + Vector2.ONE * BuildingTemplate.WALL / 2
+	var half := plan.extent() / 2 + Vector2.ONE * plan.thickness / 2
 	var faces := PackedVector3Array()
 	_add_quad(faces, Vector3(-half.x, 0, -half.y), Vector3(half.x, 0, -half.y), Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y))
 	var blocked: Array[Rect2] = []
@@ -248,20 +250,25 @@ static func _add_building(source: NavigationMeshSourceGeometryData3D, building: 
 		if wall.opening == BuildingTemplate.Opening.DOOR:
 			gap = BuildingTemplate.DOOR_WIDTH
 		elif wall.opening == BuildingTemplate.Opening.GATE:
-			gap = BuildingTemplate.TILE - BuildingTemplate.WALL
-		var thick := BuildingTemplate.WALL
-		var ends := Vector2(-thick / 2, BuildingTemplate.TILE + thick / 2)
+			gap = BuildingTemplate.GATE_WIDTH
+		var thick := maxf(plan.thickness_of(wall), THINNEST)
+		var axis := 0 if wall.along_x else 1
+		var next := wall.at + (Vector2i(1, 0) if wall.along_x else Vector2i(0, 1))
+		# Over the posts at both corners, as BuildingMesh draws them.
+		var first := plan.post_half(wall.at)[axis]
+		var last := plan.post_half(next)[axis]
+		var ends := Vector2(-first, BuildingTemplate.TILE + last)
 		var pieces: Array[Vector2] = [ends] # from and to, along the wall
 		if gap > 0.0:
 			var side := (BuildingTemplate.TILE - gap) / 2
-			pieces = [Vector2(ends.x, side), Vector2(side + gap, ends.y)]
+			pieces = [Vector2(ends.x, maxf(side, first)), Vector2(minf(side + gap, BuildingTemplate.TILE - last), ends.y)]
 		for piece in pieces:
 			if wall.along_x:
 				blocked.append(Rect2(start.x + piece.x, start.y - thick / 2, piece.y - piece.x, thick))
 			else:
 				blocked.append(Rect2(start.x - thick / 2, start.y + piece.x, thick, piece.y - piece.x))
 		if gap > 0.0 and wall.outside:
-			_add_ramp(faces, wall, start, gap)
+			_add_ramp(faces, wall, start, gap, plan.thickness)
 	source.add_faces(faces, place)
 	for room in building.rooms:
 		for item in room.furniture:
@@ -274,9 +281,9 @@ static func _add_building(source: NavigationMeshSourceGeometryData3D, building: 
 
 
 # Out and down from a doorway, as BuildingMesh makes them.
-static func _add_ramp(faces: PackedVector3Array, wall: BuildingTemplate.Wall, start: Vector2, gap: float) -> void:
+static func _add_ramp(faces: PackedVector3Array, wall: BuildingTemplate.Wall, start: Vector2, gap: float, thick: float) -> void:
 	var outward := -1.0 if (start.y if wall.along_x else start.x) < 0 else 1.0
-	var face := outward * BuildingTemplate.WALL / 2
+	var face := outward * thick / 2
 	var foot := face + outward * BuildingMesh.RAMP.x
 	var from := (BuildingTemplate.TILE - gap) / 2
 	var at := func(far: float, out: float, y: float) -> Vector3:

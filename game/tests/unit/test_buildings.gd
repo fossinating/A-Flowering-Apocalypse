@@ -112,7 +112,7 @@ func test_buildings_stand_on_dry_level_ground_off_the_road() -> void:
 			ways.append([_flat(street.from), _flat(street.to)])
 		for building in world.buildings:
 			var where := "world %d, %s at %s" % [world.world_seed, building.template, building.position]
-			var area := building.footprint().grow(0.1)
+			var area := building.footprint().grow(building.plan().thickness / 2)
 			var near := ways.filter(func(way: Array) -> bool:
 				return Geometry2D.get_closest_point_to_segment(area.get_center(), way[0], way[1]).distance_to(area.get_center()) < 40.0)
 			var wet := 0

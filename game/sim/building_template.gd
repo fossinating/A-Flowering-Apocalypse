@@ -12,8 +12,9 @@ enum Opening { NONE, WINDOW, DOOR, GATE }
 
 const PATH := "res://data/buildings.json"
 const TILE := 2.0 # metres
-const WALL := 0.2
+const WALL := 0.1 # how thick inside walls are, as scent counts them; outside ones have their own
 const DOOR_WIDTH := 1.2
+const GATE_WIDTH := 1.8 # less where a thick wall's corner comes into it
 const OPENINGS: Dictionary[String, Opening] = {
 	"-": Opening.NONE, "|": Opening.NONE, "W": Opening.WINDOW, "D": Opening.DOOR, "G": Opening.GATE,
 }
@@ -38,7 +39,7 @@ var kind: String # what it's for, which decides where it stands
 var storeys: Vector2i # least and most; only the ground floor can be entered
 var height: float # of each storey
 var material: String # of the outside walls, one of ScentField.MATERIALS
-var thickness: float # of the outside walls, metres; they're all drawn WALL thick
+var thickness: float # of the outside walls, metres
 var roof: String # "gable" or "flat"
 var setback: float # metres from the street's edge to the front
 var tower: bool
@@ -131,6 +132,27 @@ func breaks() -> PackedVector2Array:
 				found[corner(at)] = true
 		_breaks = PackedVector2Array(found.keys())
 	return _breaks
+
+
+## Metres, as it's drawn and as furniture stands against it.
+func thickness_of(wall: Wall) -> float:
+	return thickness if wall.outside else WALL
+
+
+## Half the size of the post where walls meet at a corner of the tile grid, along x
+## and z: each way, half the thickest wall that runs across.
+func post_half(at: Vector2i) -> Vector2:
+	var half := Vector2.ZERO
+	for along_x: bool in [true, false]:
+		var back := Vector2i.LEFT if along_x else Vector2i.UP
+		for wall: Wall in [wall_at(at, along_x), wall_at(at + back, along_x)]:
+			if wall:
+				var across := 1 if along_x else 0
+				half[across] = maxf(half[across], thickness_of(wall) / 2)
+	for axis in 2:
+		if half[axis] == 0.0:
+			half[axis] = WALL / 2
+	return half
 
 
 ## Metres, width and depth.

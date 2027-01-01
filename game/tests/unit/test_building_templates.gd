@@ -97,12 +97,12 @@ func _walls(template: BuildingTemplate) -> Array[Rect2]:
 		if wall.opening == BuildingTemplate.Opening.DOOR:
 			gap = BuildingTemplate.DOOR_WIDTH
 		elif wall.opening == BuildingTemplate.Opening.GATE:
-			gap = BuildingTemplate.TILE - BuildingTemplate.WALL
+			gap = 1.8
 		var side := (BuildingTemplate.TILE - gap) / 2
 		var spans: Array = [[0.0, BuildingTemplate.TILE]] if gap == 0.0 else [[0.0, side], [BuildingTemplate.TILE - side, BuildingTemplate.TILE]]
 		for span: Array in spans:
 			var a := template.corner(wall.at)
-			var half := BuildingTemplate.WALL / 2
+			var half := template.thickness / 2 if wall.outside else ScentField.INSIDE_THICKNESS / 2
 			if wall.along_x:
 				rects.append(Rect2(a.x + span[0], a.y - half, span[1] - span[0], 2 * half))
 			else:
@@ -141,11 +141,22 @@ func test_you_can_walk_into_every_room_past_the_furniture() -> void:
 				assert_gt(reached * STEP * STEP, 0.4, "%s, filling %d: into the %s" % [template.id, i, room.template])
 
 
+# A room's floor between the faces of its walls.
+func _between_walls(template: BuildingTemplate, room: Room) -> Rect2:
+	var half := template.extent() / 2
+	var area := room.rect
+	for side in 4: # left, top, right, bottom
+		var at: float = [area.position.x, area.position.y, area.end.x, area.end.y][side]
+		var outside := is_equal_approx(absf(at), half.x if side % 2 == 0 else half.y)
+		area = area.grow_side(side, -(template.thickness if outside else ScentField.INSIDE_THICKNESS) / 2)
+	return area
+
+
 func test_furniture_stays_in_its_room_and_apart() -> void:
 	for template in BuildingTemplate.all():
 		for i in TRIES:
 			for room in RoomFiller.fill(template, _rng(i)):
-				var inside := room.rect.grow(-BuildingTemplate.WALL / 2 + 0.01)
+				var inside := _between_walls(template, room).grow(0.01)
 				for a in room.furniture.size():
 					var one := room.furniture[a].footprint()
 					assert_true(inside.encloses(one), "%s: %s in the %s" % [template.id, room.furniture[a].kind, room.template])
@@ -189,16 +200,22 @@ func test_pieces_by_a_wall_back_onto_it_and_tall_ones_never_hide_a_window() -> v
 			return
 		var back := Vector2.UP.rotated(-item.turns * PI / 2)
 		var deep: float = Furniture.kinds()[item.kind].size.z
-		var at_wall := item.position + back * (deep + BuildingTemplate.WALL) / 2 # the wall's own middle
 		var where := "%s, %s, %s" % [building.id, room.type, item.kind]
 		var nearest: BuildingTemplate.Wall = null
-		var least := INF
+		var gap := INF
 		for wall in building.walls:
+			if wall.along_x != (absf(back.y) > 0.5):
+				continue
 			var middle := building.corner(wall.at) + (Vector2(1, 0) if wall.along_x else Vector2(0, 1)) * BuildingTemplate.TILE / 2
-			if middle.distance_to(at_wall) < least:
-				least = middle.distance_to(at_wall)
+			var off := middle - item.position
+			var half := (building.thickness if wall.outside else ScentField.INSIDE_THICKNESS) / 2
+			var behind := off.dot(back) - half - deep / 2
+			if absf(off.dot(back.orthogonal())) < BuildingTemplate.TILE / 2 and behind > -0.01 and behind < gap:
+				gap = behind
 				nearest = wall
-		assert_lt(least, 0.1, where + ": against a wall")
+		assert_between(gap, 0.0, 0.05, where + ": against a wall")
+		if nearest == null:
+			return
 		if item.size().y > 0.95:
 			tall[0] += 1
 			assert_eq(nearest.opening, BuildingTemplate.Opening.NONE, where + ": not at a window"))

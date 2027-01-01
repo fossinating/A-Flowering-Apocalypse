@@ -3,7 +3,6 @@ extends RefCounted
 ## Turns a Building into one drawn mesh and one solid shape, in metres from its
 ## middle on the ground floor.
 
-const WALL := BuildingTemplate.WALL
 const TILE := BuildingTemplate.TILE
 const EAVES := 0.4 # metres the roof sticks out
 const DOOR_TOP := 2.2
@@ -46,6 +45,7 @@ static var _glass: StandardMaterial3D
 var _plan: BuildingTemplate
 var _building: Building
 var _half := Vector2.ZERO # of the building, to the middle of its outer walls
+var _edge := Vector2.ZERO # to their outer faces
 var _inside := INSIDE
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -60,6 +60,7 @@ static func build(building: Building) -> StaticBody3D:
 	own._building = building
 	own._plan = building.plan()
 	own._half = own._plan.extent() / 2
+	own._edge = own._half + Vector2.ONE * own._plan.thickness / 2
 	if own._plan.kind in BARE:
 		own._inside = BARE_INSIDE
 	own._add_ground_floor()
@@ -160,7 +161,7 @@ func _wall_box(low: Vector3, high: Vector3, without_axis := -1) -> void:
 		if axis == without_axis:
 			continue
 		for end in 2:
-			var out := axis != 1 and absf((high if end == 1 else low)[axis]) > (_half.x if axis == 0 else _half.y) + WALL / 4
+			var out := axis != 1 and absf((high if end == 1 else low)[axis]) > (_half.x if axis == 0 else _half.y) + _plan.thickness / 4
 			if out and signf(high[axis] + low[axis]) != (1.0 if end == 1 else -1.0):
 				out = false
 			_side(low, high, axis, end, _building.wall_colour if out else _inside)
@@ -174,12 +175,12 @@ func _add_ground_floor() -> void:
 		var to := area.end
 		for axis in 2: # on under the outer walls
 			if absf(from[axis] + _half[axis]) < 0.01:
-				from[axis] -= WALL / 2
+				from[axis] = -_edge[axis]
 			if absf(to[axis] - _half[axis]) < 0.01:
-				to[axis] += WALL / 2
+				to[axis] = _edge[axis]
 		_side(Vector3(from.x, 0, from.y), Vector3(to.x, 0, to.y), 1, 1, FLOORS.get(room.type, WOODEN))
 		_side(Vector3(from.x, height, from.y), Vector3(to.x, height, to.y), 1, 0, CEILING)
-	var edge := _half + Vector2.ONE * WALL / 2
+	var edge := _edge
 	for axis: int in [0, 2]:
 		for end in 2:
 			_side(Vector3(-edge.x, -FOUNDATION, -edge.y), Vector3(edge.x, 0, edge.y), axis, end, FOUNDATION_COLOUR)
@@ -191,7 +192,8 @@ func _add_ground_floor() -> void:
 		_add_wall(wall)
 	for post in posts:
 		var at := _plan.corner(post)
-		_wall_box(Vector3(at.x - WALL / 2, 0, at.y - WALL / 2), Vector3(at.x + WALL / 2, height, at.y + WALL / 2), 1)
+		var half := _plan.post_half(post)
+		_wall_box(Vector3(at.x - half.x, 0, at.y - half.y), Vector3(at.x + half.x, height, at.y + half.y), 1)
 
 
 # One tile's width, between the posts at its ends.
@@ -199,12 +201,15 @@ func _add_wall(wall: BuildingTemplate.Wall) -> void:
 	var height := _plan.height
 	var lift := height - 1.5 if height >= TALL else 0.0
 	var at := _plan.corner(wall.at)
-	var gap := TILE - WALL
+	var axis := 0 if wall.along_x else 1
+	var start := _plan.post_half(wall.at)[axis]
+	var end := TILE - _plan.post_half(wall.at + (Vector2i(1, 0) if wall.along_x else Vector2i(0, 1)))[axis]
+	var gap := BuildingTemplate.GATE_WIDTH
 	var low := 0.0
 	var top := height
 	match wall.opening:
 		BuildingTemplate.Opening.NONE:
-			_wall_piece(wall, at, 0, gap, 0, height)
+			_wall_piece(wall, at, start, end, 0, height)
 			return
 		BuildingTemplate.Opening.DOOR:
 			gap = BuildingTemplate.DOOR_WIDTH
@@ -215,28 +220,28 @@ func _add_wall(wall: BuildingTemplate.Wall) -> void:
 			gap = 1.4
 			low = SILL
 			top = maxf(WINDOW_TOP, lift)
-	var side := (TILE - WALL - gap) / 2
-	if side > 0.01:
-		_wall_piece(wall, at, 0, side, 0, height)
-		_wall_piece(wall, at, side + gap, side, 0, height)
+	var from := maxf(start, (TILE - gap) / 2)
+	var to := minf(end, (TILE + gap) / 2)
+	if from - start > 0.01:
+		_wall_piece(wall, at, start, from, 0, height)
+	if end - to > 0.01:
+		_wall_piece(wall, at, to, end, 0, height)
 	if low > 0:
-		_wall_piece(wall, at, side, gap, 0, low)
-		var from := _along(wall, at, side, 0, low)
-		var to := _along(wall, at, side + gap, 0, top)
-		_pane(from, to)
-	_wall_piece(wall, at, side, gap, top, height)
+		_wall_piece(wall, at, from, to, 0, low)
+		_pane(_along(wall, at, from, 0, low), _along(wall, at, to, 0, top))
+	_wall_piece(wall, at, from, to, top, height)
 	if wall.outside and wall.opening != BuildingTemplate.Opening.WINDOW:
-		_add_ramp(wall, at, side, gap)
+		_add_ramp(wall, at, from, to)
 
 
-# A place in a wall: `far` along it from its first post, `out` to one side.
+# A place in a wall: `far` along it from its first corner, `out` to one side.
 func _along(wall: BuildingTemplate.Wall, at: Vector2, far: float, out: float, y: float) -> Vector3:
-	far += WALL / 2
 	return Vector3(at.x + far, y, at.y + out) if wall.along_x else Vector3(at.x + out, y, at.y + far)
 
 
-func _wall_piece(wall: BuildingTemplate.Wall, at: Vector2, from: float, long: float, low: float, high: float) -> void:
-	_wall_box(_along(wall, at, from, -WALL / 2, low), _along(wall, at, from + long, WALL / 2, high))
+func _wall_piece(wall: BuildingTemplate.Wall, at: Vector2, from: float, to: float, low: float, high: float) -> void:
+	var half := _plan.thickness_of(wall) / 2
+	_wall_box(_along(wall, at, from, -half, low), _along(wall, at, to, half, high))
 
 
 # Solid too, so you can't climb in.
@@ -248,15 +253,15 @@ func _pane(from: Vector3, to: Vector3) -> void:
 
 
 # The player can't step up, and the floor is above the ground.
-func _add_ramp(wall: BuildingTemplate.Wall, at: Vector2, side: float, gap: float) -> void:
+func _add_ramp(wall: BuildingTemplate.Wall, at: Vector2, from: float, to: float) -> void:
 	var first := (at.y if wall.along_x else at.x) < 0
 	var outward := (-1.0 if first else 1.0)
-	var face := outward * WALL / 2
+	var face := outward * _plan.thickness / 2
 	var foot := face + outward * RAMP.x
-	var a := _along(wall, at, side, face, 0)
-	var b := _along(wall, at, side + gap, face, 0)
-	var c := _along(wall, at, side + gap, foot, -RAMP.y)
-	var d := _along(wall, at, side, foot, -RAMP.y)
+	var a := _along(wall, at, from, face, 0)
+	var b := _along(wall, at, to, face, 0)
+	var c := _along(wall, at, to, foot, -RAMP.y)
+	var d := _along(wall, at, from, foot, -RAMP.y)
 	_quad(a, b, c, d, Vector3.UP, RAMP_COLOUR)
 	_triangle(a, d, Vector3(a.x, -RAMP.y, a.z), a - b, RAMP_COLOUR)
 	_triangle(b, c, Vector3(b.x, -RAMP.y, b.z), b - a, RAMP_COLOUR)
@@ -265,7 +270,7 @@ func _add_ramp(wall: BuildingTemplate.Wall, at: Vector2, side: float, gap: float
 # Closed, with windows painted on.
 func _add_upstairs() -> void:
 	var height := _plan.height
-	var edge := _half + Vector2.ONE * WALL / 2
+	var edge := _edge
 	var top := height * _building.storeys
 	if _building.storeys > 1:
 		for axis: int in [0, 2]:
@@ -297,7 +302,7 @@ func _painted(axis: int, end: int, out: float, middle: float, wide: float, low: 
 
 func _add_roof() -> void:
 	var top := _plan.height * _building.storeys
-	var edge := _half + Vector2.ONE * WALL / 2
+	var edge := _edge
 	var colour := _building.roof_colour
 	if _plan.roof == "gable":
 		_add_gable(top, edge)
@@ -306,10 +311,10 @@ func _add_roof() -> void:
 		for end: float in [-1.0, 1.0]:
 			for along_x: bool in [true, false]:
 				var middle := Vector3(0, top + PARAPET / 2, end * _half.y) if along_x else Vector3(end * _half.x, top + PARAPET / 2, 0)
-				var size := Vector3(edge.x * 2, PARAPET, WALL) if along_x else Vector3(WALL, PARAPET, (_half.y - WALL / 2) * 2)
+				var size := Vector3(edge.x * 2, PARAPET, _plan.thickness) if along_x else Vector3(_plan.thickness, PARAPET, _half.y * 2 - _plan.thickness)
 				_box(middle - size / 2, middle + size / 2, _building.wall_colour.darkened(0.12))
 	if _plan.tower:
-		var middle := Vector3(0, top, _half.y - TOWER.z / 2 + WALL / 2 + 0.05)
+		var middle := Vector3(0, top, _half.y - TOWER.z / 2 + _plan.thickness / 2 + 0.05)
 		_box(middle - Vector3(TOWER.x, 0, TOWER.z) / 2, middle + Vector3(TOWER.x / 2, TOWER.y, TOWER.z / 2), _building.wall_colour)
 		_painted(2, 1, middle.z + TOWER.z / 2, 0, 0.6, top + 4, top + 6, 1, DARK_GLASS)
 		_add_spire(middle + Vector3.UP * TOWER.y)

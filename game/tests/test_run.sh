@@ -19,7 +19,8 @@ start() {
 	[ -s "$tmp/$1/case.gd" ] && cp "$tmp/$1/case.gd" "$unit/test_case.gd"
 	(
 		[ "$1" = failed_import ] && export GODOT="$tmp/no_import"
-		XDG_DATA_HOME=$tmp/$1/data sh "$tmp/$1/game/tests/run.sh" "${2:--gdisable_colors}" >"$tmp/$1/log" 2>&1
+		XDG_DATA_HOME=$tmp/$1/data sh "$tmp/$1/game/tests/run.sh" "${2:--gdisable_colors}" \
+			"-gjunit_xml_file=$tmp/$1/results.xml" >"$tmp/$1/log" 2>&1
 		echo $? >"$tmp/$1/exit"
 	) &
 }
@@ -34,6 +35,11 @@ check() {
 	else
 		echo "FAIL $1: expected $2 with \"$3\", got exit $code. Its output ends:"
 		tail -n 15 "$tmp/$1/log" | sed 's/^/     | /'
+		# Quiet runs don't say which test failed or why; GUT's report does.
+		if [ -f "$tmp/$1/results.xml" ]; then
+			awk '/<testsuite /{suite=$0} /<testcase /{test=$0} /<failure/{print suite; print test; left=8} left>0{print; left--}' \
+				"$tmp/$1/results.xml" | sed 's/^/     > /'
+		fi
 		failed=1
 	fi
 }

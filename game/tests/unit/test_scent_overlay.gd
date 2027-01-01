@@ -198,3 +198,108 @@ func test_map_labels_do_not_cover_each_other() -> void:
 	for i in spots.size():
 		for j in i:
 			assert_false(spots[i].intersects(spots[j]), "%s and %s" % [spots[i], spots[j]])
+
+
+# A world with nothing in it but a cottage, beside FAR.
+func _build_cottage() -> void:
+	var map := WorldMap.new(1, 200)
+	var cottage := Building.new()
+	cottage.template = "cottage"
+	cottage.position = FAR
+	map.buildings.append(cottage)
+	field.world = map
+
+
+# How far the drawn shape goes at an angle, from the edges of its triangles.
+func _edge_at(points: Array[Vector2], angle: float) -> float:
+	var ray := Vector2.from_angle(angle) * 100.0
+	var far := 0.0
+	for first in range(0, points.size(), 3):
+		for i in 3:
+			var hit: Variant = Geometry2D.segment_intersects_segment(
+					Vector2.ZERO, ray, points[first + i], points[first + (i + 1) % 3])
+			if hit != null:
+				far = maxf(far, hit.length())
+	return far
+
+
+# The angles at which the drawing is not where the smell stops.
+func _wrong_angles(id: String) -> PackedInt32Array:
+	var points := _drawn(id)
+	var source := field.position_of(id)
+	var wrong := PackedInt32Array()
+	for i in 720:
+		var angle := TAU * (i + 0.5) / 720
+		var direction := Vector3(cos(angle), 0, sin(angle))
+		# Right beside a jump there is no one edge to check.
+		var far := field.reach(id, direction)
+		if absf(field.reach(id, direction.rotated(Vector3.UP, 0.004)) - far) > 0.1 \
+				or absf(field.reach(id, direction.rotated(Vector3.UP, -0.004)) - far) > 0.1:
+			continue
+		var edge := _edge_at(points, angle)
+		if field.smell_at(source + direction * (edge - 0.15), "player").strongest != id \
+				or field.smell_at(source + direction * (edge + 0.15), "player").strongest != "":
+			wrong.append(i)
+	return wrong
+
+
+func test_the_outline_is_where_the_smell_ends_around_buildings(at: Vector3 = use_parameters([
+	Vector3(0.7, 0, 1.3), Vector3(-1, 0, -2), Vector3(-9, 0, -3), Vector3(-1, 0, 14),
+])) -> void:
+	_build_cottage()
+	var fire := field.add_source("cooking_fire", FAR + at)
+	field.wind = Vector2(0.3, 0.2)
+	await _turn_on()
+	assert_eq(_wrong_angles(fire), PackedInt32Array())
+
+
+func test_the_outline_is_where_the_smell_ends_behind_a_single_wall() -> void:
+	field.add_wall("wall", ScentWall.new(FAR + Vector3(4, 0, -6), FAR + Vector3(4, 0, 6), "sealed", 0.2))
+	var fire := field.add_source("cooking_fire", FAR)
+	await _turn_on()
+	assert_eq(_wrong_angles(fire), PackedInt32Array())
+
+
+func test_the_sides_of_a_beam_are_drawn_solid() -> void:
+	_build_cottage()
+	var fire := field.add_source("cooking_fire", FAR + Vector3(-1, 0, 1.5))
+	await _turn_on()
+	var points := _drawn(fire)
+	# Halfway out along the beam through the front door there's a side to the
+	# east: a strip of line no wider than LINE_WIDTH, running away from the fire.
+	var strips := 0
+	for first in range(0, points.size(), 3):
+		var corners := [points[first], points[first + 1], points[first + 2]]
+		var lengths: Array = corners.map(func(p: Vector2) -> float: return p.length())
+		var angles: Array = corners.map(func(p: Vector2) -> float: return p.angle())
+		var south: bool = corners.all(func(p: Vector2) -> bool: return p.y > 0.0)
+		strips += int(south and lengths.max() - lengths.min() > 5.0 and angles.max() - angles.min() < 0.1
+				and corners.any(func(p: Vector2) -> bool: return p.distance_to(corners[0]) > 0.35))
+	assert_gt(strips, 1, "one for each side")
+
+
+func test_labels_give_the_reach_through_walls_even_in_still_air() -> void:
+	_build_cottage()
+	var fire := field.add_source("cooking_fire", FAR + Vector3(0.7, 0, 1.3))
+	await _turn_on()
+	assert_string_contains(overlay.marks[fire].label.text, " to 30 m")
+
+
+func test_it_names_the_walls_of_the_building_you_are_in() -> void:
+	_build_cottage()
+	overlay.world = field.world
+	player.global_position = FAR + Vector3(0, 1, 2)
+	await _turn_on()
+	var label: Label = overlay.get_node("%InsideLabel")
+	assert_string_contains(label.text, "Cottage (plaster, 20 cm, lets 50% through)")
+
+
+func test_single_walls_are_drawn() -> void:
+	field.add_wall("wall", ScentWall.new(FAR, FAR + Vector3(0, 0, 6), "wood", 0.1))
+	await _turn_on()
+	var drawn: AABB = overlay.walls_shape.mesh.get_aabb()
+	assert_almost_eq(drawn.size.z, 6.0, 0.5)
+	assert_almost_eq(drawn.get_center().x, FAR.x, 0.01)
+	field.remove_wall("wall")
+	await _redraw()
+	assert_eq(overlay.walls_shape.mesh.get_surface_count(), 0)

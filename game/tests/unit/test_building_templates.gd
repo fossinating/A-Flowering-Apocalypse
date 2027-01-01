@@ -29,7 +29,7 @@ func test_every_plan_is_drawn_right() -> void:
 func test_a_plan_drawn_wrong_is_reported() -> void:
 	var good := {
 		"id": "x", "name": "X", "kind": "home", "storeys": [1, 1], "height": 3.0, "roof": "flat", "setback": 1,
-		"walls": ["#ffffff"], "roofs": ["#ffffff"], "rooms": {"A": "shed"},
+		"walls": ["#ffffff"], "roofs": ["#ffffff"], "rooms": {"A": "shed"}, "material": "wood", "thickness": 0.1,
 		"plan": ["+-+-+", "|A A|", "+ + +", "|A A|", "+D+-+"],
 	}
 	assert_eq(BuildingTemplate.new(good).faults().size(), 0)

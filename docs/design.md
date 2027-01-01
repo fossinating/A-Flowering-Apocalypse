@@ -128,6 +128,10 @@ Scent is the core mechanic, so it's built first.
   strongest source.
 - **Wind** carries scent downwind.
 - Scent travels further over open ground than between buildings.
+- **Walls hold scent in**, by what they're made of and how thick they are. It goes
+  straight, so each wall on the way takes a share of the distance it has left.
+  Doorways and gates leak it all, as a beam; windows don't. **Sealed** walls, the
+  best at holding it in, are for camps to build.
 
 ### Sources
 
@@ -181,6 +185,13 @@ One unit of scent is one metre of smell radius.
 | Bloomed dead | masks within 8 m |
 | Sense strength | scent ÷ distance, summed |
 | Wind, downwind radius | up to × 1.5 (upwind down to × 0.5) |
+| Through 10 cm of metal | × 0.59 of the distance left |
+| Through 10 cm of wood | × 0.74 |
+| Through 10 cm of plaster or stone | × 0.71 |
+| Through 10 cm of brick | × 0.67 |
+| Through 10 cm of concrete | × 0.63 |
+| Through 10 cm of sealed wall | × 0.32 |
+| Inside walls | as 10 cm of plaster |
 
 A useful reference point from the old prototype: sprint scent rose with roughly
 the **4.3rd power of speed** (`Game/entities/player/Player.gd`, `0.0002 ×

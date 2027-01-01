@@ -1,6 +1,7 @@
 class_name Terrain
 extends Node3D
-## Draws a WorldMap and makes it solid, in chunks around a point.
+## Draws a WorldMap and makes it solid, in chunks around a point, and its
+## buildings (BuildingsView).
 
 const CHUNK_CELLS := 16
 const CHUNK := CHUNK_CELLS * WorldMap.CELL # metres
@@ -24,6 +25,7 @@ var map: WorldMap:
 		map = value
 		_start_over()
 var chunks: Dictionary[Vector2i, Node3D] = {}
+var buildings := BuildingsView.new()
 
 var _ground := ShaderMaterial.new()
 var _wood := StandardMaterial3D.new()
@@ -46,6 +48,8 @@ func _init() -> void:
 	_parent.name = "Chunks"
 	add_child(_parent)
 	add_child(_walls)
+	buildings.name = "Buildings"
+	add_child(buildings)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * SEA_DRAWN
 	var material := _water.duplicate()
@@ -64,6 +68,7 @@ func _start_over() -> void:
 		chunk.queue_free()
 	chunks.clear()
 	_loaded_around = Vector2i.MAX
+	buildings.map = map
 	for wall in _walls.get_children():
 		_walls.remove_child(wall)
 		wall.queue_free()
@@ -82,6 +87,7 @@ func chunk_at(point: Vector3) -> Vector2i:
 ## Call every physics frame with where the player is. The ground right around it
 ## is there when this returns; the rest follows a few chunks at a time.
 func load_around(point: Vector3) -> void:
+	buildings.load_around(point)
 	var here := chunk_at(point)
 	for z in range(-1, 2):
 		for x in range(-1, 2):

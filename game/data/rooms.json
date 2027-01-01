@@ -1,0 +1,347 @@
+[
+	{
+		"id": "kitchen_galley",
+		"type": "kitchen",
+		"min": [2, 1],
+		"furniture": [
+			{"kind": "stove", "at": "wall", "count": 1},
+			{"kind": "counter", "at": "wall", "count": 2},
+			{"kind": "fridge", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "kitchen_eat_in",
+		"type": "kitchen",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "stove", "at": "wall", "count": 1},
+			{"kind": "fridge", "at": "wall", "count": 1},
+			{"kind": "counter", "at": "wall", "count": 1},
+			{"kind": "small_table", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "bedroom_single",
+		"type": "bedroom",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "bed", "at": "wall", "count": 1},
+			{"kind": "wardrobe", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "bedroom_twin",
+		"type": "bedroom",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "bed", "at": "wall", "count": 2},
+			{"kind": "drawers", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "living_sofa",
+		"type": "living",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "sofa", "at": "wall", "count": 1},
+			{"kind": "bookcase", "at": "wall", "count": 1},
+			{"kind": "small_table", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "living_study",
+		"type": "living",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "desk", "at": "wall", "count": 1},
+			{"kind": "bookcase", "at": "wall", "count": 2},
+			{"kind": "sofa", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "bathroom_bath",
+		"type": "bathroom",
+		"min": [1, 2],
+		"furniture": [
+			{"kind": "bath", "at": "wall", "count": 1},
+			{"kind": "toilet", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "bathroom_washroom",
+		"type": "bathroom",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "toilet", "at": "wall", "count": 2},
+			{"kind": "basin", "at": "wall", "count": 2}
+		]
+	},
+	{
+		"id": "hall_bare",
+		"type": "hall",
+		"min": [1, 1],
+		"furniture": [
+
+		]
+	},
+	{
+		"id": "hall_cabinet",
+		"type": "hall",
+		"min": [1, 3],
+		"furniture": [
+			{"kind": "drawers", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "storeroom_shelves",
+		"type": "storeroom",
+		"min": [2, 1],
+		"furniture": [
+			{"kind": "shelf", "at": "wall", "count": 3},
+			{"kind": "crate", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "storeroom_crates",
+		"type": "storeroom",
+		"min": [2, 1],
+		"furniture": [
+			{"kind": "crate", "at": "wall", "count": 3},
+			{"kind": "shelf", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "barn_hay",
+		"type": "barn",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "hay", "at": "wall", "count": 6},
+			{"kind": "workbench", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "barn_stalls",
+		"type": "barn",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "trough", "at": "wall", "count": 3},
+			{"kind": "hay", "at": "wall", "count": 3},
+			{"kind": "crate", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "shed_tools",
+		"type": "shed",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "workbench", "at": "wall", "count": 1},
+			{"kind": "crate", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "shed_garden",
+		"type": "shed",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "shelf", "at": "wall", "count": 1},
+			{"kind": "crate", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "nave_pews",
+		"type": "nave",
+		"min": [5, 5],
+		"furniture": [
+			{"kind": "altar", "at": "end", "count": 1},
+			{"kind": "pew", "at": "rows", "count": 18}
+		]
+	},
+	{
+		"id": "vestry",
+		"type": "vestry",
+		"min": [3, 1],
+		"furniture": [
+			{"kind": "wardrobe", "at": "wall", "count": 1},
+			{"kind": "desk", "at": "wall", "count": 1},
+			{"kind": "bookcase", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "shop_shelves",
+		"type": "shop_floor",
+		"min": [4, 3],
+		"furniture": [
+			{"kind": "till", "at": "wall", "count": 1},
+			{"kind": "shelf", "at": "rows", "count": 6},
+			{"kind": "shelf", "at": "wall", "count": 3}
+		]
+	},
+	{
+		"id": "shop_clothes",
+		"type": "shop_floor",
+		"min": [4, 3],
+		"furniture": [
+			{"kind": "till", "at": "wall", "count": 1},
+			{"kind": "rack", "at": "rows", "count": 6},
+			{"kind": "rack", "at": "wall", "count": 2}
+		]
+	},
+	{
+		"id": "grocery_aisles",
+		"type": "grocery",
+		"min": [4, 3],
+		"furniture": [
+			{"kind": "till", "at": "wall", "count": 1},
+			{"kind": "shelf", "at": "rows", "count": 9},
+			{"kind": "fridge", "at": "wall", "count": 3}
+		]
+	},
+	{
+		"id": "pharmacy_counter",
+		"type": "pharmacy",
+		"min": [3, 2],
+		"furniture": [
+			{"kind": "till", "at": "wall", "count": 1},
+			{"kind": "medicine_cabinet", "at": "wall", "count": 4},
+			{"kind": "shelf", "at": "rows", "count": 2}
+		]
+	},
+	{
+		"id": "bar_tables",
+		"type": "bar",
+		"min": [4, 3],
+		"furniture": [
+			{"kind": "bar_counter", "at": "wall", "count": 2},
+			{"kind": "table", "at": "rows", "count": 3},
+			{"kind": "bench", "at": "wall", "count": 3}
+		]
+	},
+	{
+		"id": "workshop_bench",
+		"type": "workshop",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "workbench", "at": "wall", "count": 3},
+			{"kind": "shelf", "at": "wall", "count": 2},
+			{"kind": "car", "at": "middle", "count": 1}
+		]
+	},
+	{
+		"id": "workshop_parts",
+		"type": "workshop",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "workbench", "at": "wall", "count": 2},
+			{"kind": "crate", "at": "wall", "count": 3},
+			{"kind": "shelf", "at": "wall", "count": 2}
+		]
+	},
+	{
+		"id": "office_desks",
+		"type": "office",
+		"min": [2, 2],
+		"furniture": [
+			{"kind": "desk", "at": "wall", "count": 3},
+			{"kind": "filing_cabinet", "at": "wall", "count": 2}
+		]
+	},
+	{
+		"id": "office_open",
+		"type": "office",
+		"min": [3, 2],
+		"furniture": [
+			{"kind": "desk", "at": "wall", "count": 2},
+			{"kind": "desk", "at": "rows", "count": 4},
+			{"kind": "filing_cabinet", "at": "wall", "count": 1},
+			{"kind": "bookcase", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "meeting",
+		"type": "meeting",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "table", "at": "middle", "count": 1},
+			{"kind": "bookcase", "at": "wall", "count": 1},
+			{"kind": "drawers", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "reception_desk",
+		"type": "reception",
+		"min": [3, 2],
+		"furniture": [
+			{"kind": "till", "at": "wall", "count": 1},
+			{"kind": "bench", "at": "wall", "count": 3},
+			{"kind": "filing_cabinet", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "ward_beds",
+		"type": "ward",
+		"min": [3, 2],
+		"furniture": [
+			{"kind": "hospital_bed", "at": "wall", "count": 5},
+			{"kind": "medicine_cabinet", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "surgery",
+		"type": "surgery",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "operating_table", "at": "middle", "count": 1},
+			{"kind": "medicine_cabinet", "at": "wall", "count": 3},
+			{"kind": "basin", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "warehouse_racks",
+		"type": "warehouse",
+		"min": [4, 4],
+		"furniture": [
+			{"kind": "pallet_rack", "at": "rows", "count": 12},
+			{"kind": "crate", "at": "wall", "count": 5}
+		]
+	},
+	{
+		"id": "warehouse_crates",
+		"type": "warehouse",
+		"min": [4, 4],
+		"furniture": [
+			{"kind": "crate", "at": "rows", "count": 10},
+			{"kind": "crate", "at": "wall", "count": 4},
+			{"kind": "pallet_rack", "at": "wall", "count": 3}
+		]
+	},
+	{
+		"id": "factory_line",
+		"type": "factory",
+		"min": [4, 4],
+		"furniture": [
+			{"kind": "machine", "at": "rows", "count": 8},
+			{"kind": "workbench", "at": "wall", "count": 3},
+			{"kind": "crate", "at": "wall", "count": 2}
+		]
+	},
+	{
+		"id": "mall_benches",
+		"type": "mall_hall",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "bench", "at": "rows", "count": 4},
+			{"kind": "drawers", "at": "wall", "count": 1}
+		]
+	},
+	{
+		"id": "boathouse_boat",
+		"type": "boathouse",
+		"min": [3, 3],
+		"furniture": [
+			{"kind": "boat", "at": "middle", "count": 1},
+			{"kind": "shelf", "at": "wall", "count": 2},
+			{"kind": "crate", "at": "wall", "count": 2},
+			{"kind": "workbench", "at": "wall", "count": 1}
+		]
+	}
+]

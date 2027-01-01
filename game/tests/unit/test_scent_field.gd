@@ -391,9 +391,11 @@ func test_a_kept_outline_is_not_shown_once_it_is_wrong(change: String = use_para
 	body.sweat = 20.0
 	if change == "wall removed":
 		_wall_east("stone", 0.5)
+	if change == "position": # built beforehand, so only the move can tell
+		field.add_wall("w", ScentWall.new(Vector3(-9, 0, 5), Vector3(9, 0, 5), "stone", 0.5))
 	var before := field.outline("player")
 	match change:
-		"position": body.position = Vector3(0, 0, 3); field.add_wall("w", ScentWall.new(Vector3(-9, 0, 5), Vector3(9, 0, 5), "stone", 0.5))
+		"position": body.position = Vector3(0, 0, 3)
 		"scent": body.sweat = 25.0
 		"wind": field.wind = Vector2(0.5, 0)
 		"wall added": _wall_east("stone", 0.5)

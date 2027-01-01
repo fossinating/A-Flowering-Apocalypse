@@ -100,10 +100,11 @@ func _stand(at: Vector3) -> void:
 	player.global_position = at + Vector3.UP * 0.1
 
 
-# The player at `to`, smelly enough for a zombie at `from`, and the zombie there.
+# The player at `to`, smelly enough for a zombie at `from`, even through a couple
+# of walls, and the zombie there.
 func _set_out(from: Vector3, to: Vector3) -> void:
 	_stand(to)
-	player.body.smell.sweat = maxf(from.distance_to(to) * 1.5, 15.0)
+	player.body.smell.sweat = maxf(from.distance_to(to) * 6.0, 60.0)
 	await wait_physics_frames(5)
 	main.zombies.add(from)
 	await wait_physics_frames(3)

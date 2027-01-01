@@ -117,6 +117,7 @@ func _match_world() -> void:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
 		$ScentOverlay.world = _terrain.map
 		containers.world = _terrain.map
+		scent.world = _terrain.map
 	zombies.ground = _terrain.map
 	$ScentOverlay.ground = _terrain.map
 

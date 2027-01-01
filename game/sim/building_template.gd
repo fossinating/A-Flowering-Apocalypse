@@ -37,6 +37,8 @@ var name: String
 var kind: String # what it's for, which decides where it stands
 var storeys: Vector2i # least and most; only the ground floor can be entered
 var height: float # of each storey
+var material: String # of the outside walls, one of ScentField.MATERIALS
+var thickness: float # of the outside walls, metres; they're all drawn WALL thick
 var roof: String # "gable" or "flat"
 var setback: float # metres from the street's edge to the front
 var tower: bool
@@ -49,8 +51,11 @@ var slots: Array[Slot] = []
 var walls: Array[Wall] = []
 
 var _faults := PackedStringArray()
+var _wall_places: Dictionary[Vector3i, Wall] = {}
+var _breaks := PackedVector2Array()
 
 static var _all: Array[BuildingTemplate] = []
+static var _by_id: Dictionary[String, BuildingTemplate] = {}
 
 
 static func all() -> Array[BuildingTemplate]:
@@ -61,11 +66,12 @@ static func all() -> Array[BuildingTemplate]:
 
 
 static func of(p_id: String) -> BuildingTemplate:
-	for template in all():
-		if template.id == p_id:
-			return template
-	push_error("No building template called %s" % p_id)
-	return null
+	if _by_id.is_empty():
+		for template in all():
+			_by_id[template.id] = template
+	if not _by_id.has(p_id):
+		push_error("No building template called %s" % p_id)
+	return _by_id.get(p_id)
 
 
 static func of_kind(p_kind: String) -> Array[BuildingTemplate]:
@@ -78,6 +84,8 @@ func _init(data: Dictionary) -> void:
 	kind = data.kind
 	storeys = Vector2i(int(data.storeys[0]), int(data.storeys[1]))
 	height = data.height
+	material = data.get("material", "")
+	thickness = data.get("thickness", 0.0)
 	roof = data.roof
 	setback = data.setback
 	tower = data.get("tower", false)
@@ -88,11 +96,41 @@ func _init(data: Dictionary) -> void:
 	for colour: String in data.roofs:
 		roof_colours.append(Color(colour))
 	_read_plan(data.plan, data.rooms)
+	if not ScentField.MATERIALS.has(material):
+		_faults.append("no wall is made of '%s'" % material)
+	if thickness <= 0.0:
+		_faults.append("the walls have no thickness")
 
 
 ## What's wrong with the plan; empty when it's right.
 func faults() -> PackedStringArray:
 	return _faults
+
+
+## The wall from a corner of the tile grid towards +x or +z, or null.
+func wall_at(at: Vector2i, along_x: bool) -> Wall:
+	return _wall_places.get(Vector3i(at.x, at.y, int(along_x)))
+
+
+## Where what a straight line meets changes: the places walls meet at an angle and
+## the sides of the ways through, in metres from the building's middle.
+func breaks() -> PackedVector2Array:
+	if _breaks.is_empty():
+		var found: Dictionary[Vector2, bool] = {}
+		var ends: Dictionary[Vector2i, int] = {} # 1 for a wall along x, 2 along z, 3 both
+		for wall in walls:
+			var step := Vector2i(1, 0) if wall.along_x else Vector2i(0, 1)
+			for at: Vector2i in [wall.at, wall.at + step]:
+				ends[at] = ends.get(at, 0) | (1 if wall.along_x else 2)
+			if wall.opening >= Opening.DOOR:
+				var half := (DOOR_WIDTH if wall.opening == Opening.DOOR else TILE) / 2
+				for side: float in [-half, half]:
+					found[corner(wall.at) + Vector2(step) * (TILE / 2 + side)] = true
+		for at in ends:
+			if ends[at] == 3:
+				found[corner(at)] = true
+		_breaks = PackedVector2Array(found.keys())
+	return _breaks
 
 
 ## Metres, width and depth.
@@ -161,3 +199,4 @@ func _read_edge(plan: Array, at: Vector2i, along_x: bool) -> void:
 	wall.opening = OPENINGS[drawn]
 	wall.outside = outside
 	walls.append(wall)
+	_wall_places[Vector3i(at.x, at.y, int(along_x))] = wall

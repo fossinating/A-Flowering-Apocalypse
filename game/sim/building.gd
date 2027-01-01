@@ -50,6 +50,65 @@ func ways_in(front_only := false) -> PackedVector3Array:
 	return places
 
 
+## Where a straight line from one place to another crosses its walls, height
+## aside, nearest first. A corner of the tile grid counts once.
+func crossings(from: Vector3, to: Vector3) -> Array[Crossing]:
+	var own := plan()
+	var inverse := transform().affine_inverse()
+	var start := inverse * from
+	var end := inverse * to
+	# In metres from the plan's back left corner.
+	var a := Vector2(start.x, start.z) + own.extent() / 2
+	var b := Vector2(end.x, end.z) + own.extent() / 2
+	var found: Array[Crossing] = []
+	_cross_grid(found, own, a, b, false)
+	_cross_grid(found, own, a, b, true)
+	found.sort_custom(func(x: Crossing, y: Crossing) -> bool: return x.at < y.at)
+	# Two walls met within 2 mm are the same corner.
+	var together := 0.002 / maxf(a.distance_to(b), 0.002)
+	var once: Array[Crossing] = []
+	for crossing in found:
+		if once.is_empty() or crossing.at - once[-1].at > together:
+			once.append(crossing)
+		else:
+			once[-1].through = minf(once[-1].through, crossing.through)
+	return once
+
+
+# The walls along the grid lines of one direction: along x (lines of one z) or not.
+func _cross_grid(found: Array[Crossing], own: BuildingTemplate, a: Vector2, b: Vector2, along_x: bool) -> void:
+	var across := 1 if along_x else 0 # the axis the line has to move along to cross
+	var along := 1 - across
+	var run := b[across] - a[across]
+	if is_zero_approx(run):
+		return
+	var tile_size := BuildingTemplate.TILE
+	var first := maxi(0, ceili(minf(a[across], b[across]) / tile_size - 0.001))
+	var last := mini(own.size[across], floori(maxf(a[across], b[across]) / tile_size + 0.001))
+	for line in range(first, last + 1):
+		var t := (line * tile_size - a[across]) / run
+		if t <= 0.0 or t > 1.0:
+			continue
+		var place := lerpf(a[along], b[along], t)
+		if place < -0.0005 or place > own.size[along] * tile_size + 0.0005:
+			continue
+		var tile := clampi(floori(place / tile_size), 0, own.size[along] - 1)
+		var corner_at := Vector2i(tile, line) if along_x else Vector2i(line, tile)
+		var wall := own.wall_at(corner_at, along_x)
+		if wall:
+			found.append(Crossing.new(t, _through(own, wall, place - tile * tile_size)))
+
+
+# What gets through one tile's wall, this many metres along it.
+func _through(own: BuildingTemplate, wall: BuildingTemplate.Wall, along: float) -> float:
+	var in_doorway := absf(along - BuildingTemplate.TILE / 2) <= BuildingTemplate.DOOR_WIDTH / 2
+	if ScentField.OPEN.has(wall.opening) and (wall.opening != BuildingTemplate.Opening.DOOR or in_doorway):
+		return ScentField.OPEN[wall.opening]
+	if wall.outside:
+		return ScentField.through(own.material, own.thickness)
+	return ScentField.through(ScentField.INSIDE_MATERIAL, ScentField.INSIDE_THICKNESS)
+
+
 ## The room a place is in, height aside, or null.
 func room_at(place: Vector3) -> Room:
 	var inside := transform().affine_inverse() * place

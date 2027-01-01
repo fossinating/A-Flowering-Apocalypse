@@ -68,7 +68,7 @@ func pick_seed(args: PackedStringArray) -> int:
 func _match_world() -> void:
 	if _terrain.map == null or _terrain.map.world_seed != sim.world_seed:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
-		$ScentOverlay.world_seed = sim.world_seed
+		$ScentOverlay.world = _terrain.map
 
 
 # One node for each zombie in the simulation, also after a load.

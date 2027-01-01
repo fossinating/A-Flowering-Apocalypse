@@ -17,9 +17,24 @@ const WATER: Dictionary[WorldMap.Biome, Color] = {
 	WorldMap.Biome.LAKE: Color(0.22, 0.50, 0.75),
 	WorldMap.Biome.RIVER: Color(0.30, 0.60, 0.85),
 }
+const SETTLED := Color(0.62, 0.55, 0.45)
+const SETTLED_SHARE := 0.75 # how much of the biome it covers
+const ROAD := Color(0.38, 0.37, 0.37)
+const OVERGROWN := Color(0.42, 0.40, 0.30)
+
+
+## The bare ground, before roads.
+static func ground(map: WorldMap, cell: int) -> Color:
+	var colour := GROUND[map.biomes[cell] as WorldMap.Biome]
+	return colour.lerp(SETTLED, SETTLED_SHARE) if map.settled[cell] > 0 else colour
 
 
 ## Seen from above, so water hides the ground.
 static func of(map: WorldMap, cell: int) -> Color:
-	var biome := map.biomes[cell] as WorldMap.Biome
-	return WATER.get(biome, GROUND[biome])
+	if map.is_water(cell):
+		return WATER[map.biomes[cell] as WorldMap.Biome]
+	if map.road_distance[cell] <= WorldMap.ROAD_HALF_WIDTH:
+		return ROAD
+	if map.overgrown_distance[cell] <= WorldMap.ROAD_HALF_WIDTH:
+		return OVERGROWN
+	return ground(map, cell)

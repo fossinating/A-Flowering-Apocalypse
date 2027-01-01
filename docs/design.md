@@ -464,6 +464,7 @@ Areas load in chunks as you approach them.
 - Exact numbers (tuned during development)
 - Art direction
 - World size presets (2 km across for now) and how densely settlements are placed
+  (7-9 hamlets, 3-4 towns and 1-2 cities for now)
 - Vehicles or carts for travel
 - How the ending is presented (cutscenes or otherwise)
 - Whether settlers can be lost permanently

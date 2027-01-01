@@ -218,6 +218,33 @@ func test_one_added_inside_a_building_stands_on_its_floor_clear_of_furniture() -
 	assert_false(item.footprint().grow(0.2).has_point(Vector2(local.x, local.z)), "not in the furniture")
 
 
+func test_one_indoors_gets_no_body_until_the_walking_map_is_there() -> void:
+	var house := _building("house", Settlement.Size.TOWN)
+	await _go_to(house)
+	var spot := _in_room(house, _back_room(house))
+	terrain.paths.map = map # drops it all, to be made again
+	main.zombies.add(Vector3(spot.x, map.height_at(spot.x, spot.z), spot.z))
+	main._match_zombies()
+	assert_null(_zombie(), "no body yet")
+	assert_true(await wait_until(func() -> bool: return _zombie() != null, 20.0))
+	if _zombie() == null:
+		return
+	assert_true(terrain.paths.covers(spot))
+	assert_almost_eq(_zombie().global_position.y, house.position.y, 0.05, "on the floor")
+
+
+func test_one_that_loses_its_body_forgets_the_way_left() -> void:
+	main.zombies.add(_before_the_door(_building("house", Settlement.Size.TOWN)))
+	await _go_to(_building("house", Settlement.Size.TOWN))
+	var mind: ZombieMind = main.zombies.minds.values()[0]
+	assert_true(mind.has_body)
+	mind.way_left = 6.0
+	mind.position = Vector3(-mind.position.x, 0, -mind.position.z) # no ground loaded there
+	main._match_zombies()
+	assert_false(mind.has_body)
+	assert_eq(mind.way_left, 0.0)
+
+
 func test_key_8_adds_a_zombie_on_the_floor_indoors() -> void:
 	var house := _building("house", Settlement.Size.TOWN)
 	await _go_to(house)

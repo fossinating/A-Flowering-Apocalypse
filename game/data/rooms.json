@@ -64,6 +64,7 @@
 		"min": [1, 2],
 		"furniture": [
 			{"kind": "bath", "at": "wall", "count": 1},
+			{"kind": "basin", "at": "doorway", "count": 1},
 			{"kind": "toilet", "at": "wall", "count": 1}
 		]
 	},

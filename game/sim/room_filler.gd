@@ -1,0 +1,124 @@
+class_name RoomFiller
+extends RefCounted
+## Picks a room template for each slot of a building and sets out its furniture.
+## One piece stands on a tile at most, and never by a doorway, so there's always a
+## way through.
+
+const LOW := 0.95 # metres: what may stand under a window
+const AGAINST := 0.03 # metres left behind it
+
+var _rng: RandomNumberGenerator
+var _room: Room
+var _tiles: Rect2i
+var _free: Dictionary[Vector2i, bool] = {}
+var _backs: Dictionary[Vector2i, Array] = {} # the walls at a tile: [turns, has a window]
+var _ways_in: Array[Vector2i] = []
+
+
+static func fill(template: BuildingTemplate, rng: RandomNumberGenerator) -> Array[Room]:
+	var rooms: Array[Room] = []
+	for slot in template.slots:
+		var fits := RoomTemplate.fitting(slot.type, slot.rect.size)
+		if fits.is_empty():
+			push_error("%s: no %s is small enough" % [template.id, slot.type])
+			continue
+		var filler := RoomFiller.new()
+		filler._rng = rng
+		filler._tiles = slot.rect
+		filler._room = Room.new()
+		filler._room.type = slot.type
+		filler._room.rect = Rect2(template.corner(slot.rect.position), Vector2(slot.rect.size) * BuildingTemplate.TILE)
+		filler._look_at_walls(template)
+		filler._furnish(fits[rng.randi_range(0, fits.size() - 1)])
+		rooms.append(filler._room)
+	return rooms
+
+
+func _look_at_walls(template: BuildingTemplate) -> void:
+	for z in range(_tiles.position.y, _tiles.end.y):
+		for x in range(_tiles.position.x, _tiles.end.x):
+			_free[Vector2i(x, z)] = true
+			_backs[Vector2i(x, z)] = []
+	for wall in template.walls:
+		var sides: Array = [[wall.at, 0], [wall.at + Vector2i.UP, 2]] if wall.along_x else [[wall.at, 1], [wall.at + Vector2i.LEFT, 3]]
+		for side: Array in sides:
+			var tile: Vector2i = side[0]
+			if not _free.has(tile):
+				continue
+			if wall.opening >= BuildingTemplate.Opening.DOOR:
+				_ways_in.append(tile)
+			else:
+				_backs[tile].append([side[1], wall.opening == BuildingTemplate.Opening.WINDOW])
+	for tile in _ways_in:
+		_free[tile] = false
+
+
+func _furnish(template: RoomTemplate) -> void:
+	_room.template = template.id
+	for item: Dictionary in template.furniture:
+		var size: Vector3 = Furniture.kinds()[item.kind].size
+		var places: Array = [] # of [tile, turns]
+		match item.at:
+			"wall", "end":
+				places = _by_walls(size.y <= LOW)
+				if item.at == "end":
+					places.sort_custom(func(a: Array, b: Array) -> bool: return _far_in(a[0]) > _far_in(b[0]))
+			"rows":
+				places = _inner()
+			"middle":
+				places = _inner()
+				var middle := Vector2(_tiles.get_center())
+				places.sort_custom(func(a: Array, b: Array) -> bool:
+					return (Vector2(a[0]) + Vector2.ONE / 2).distance_squared_to(middle) < (Vector2(b[0]) + Vector2.ONE / 2).distance_squared_to(middle))
+		var left := int(item.count)
+		for place: Array in places:
+			if left == 0:
+				break
+			if _free[place[0]]:
+				_stand(item.kind, size, place[0], place[1], item.at == "rows" or item.at == "middle")
+				left -= 1
+
+
+func _by_walls(low: bool) -> Array:
+	var places := []
+	for tile in _free:
+		for back: Array in _backs[tile]:
+			if _free[tile] and (low or not back[1]):
+				places.append([tile, back[0]])
+	for i in range(places.size() - 1, 0, -1): # Array.shuffle() would use the global numbers
+		var j := _rng.randi_range(0, i)
+		var other: Array = places[i]
+		places[i] = places[j]
+		places[j] = other
+	return places
+
+
+# Away from every wall, so there's always a way round.
+func _inner() -> Array:
+	var places := []
+	var inner := _tiles.grow(-1)
+	for tile in _free:
+		if inner.has_point(tile) and _free[tile]:
+			places.append([tile, 2])
+	return places
+
+
+# Straight in from the doorway counts for more than off to one side.
+func _far_in(tile: Vector2i) -> float:
+	if _ways_in.is_empty():
+		return 0.0
+	var off := (tile - _ways_in[-1]).abs()
+	return maxi(off.x, off.y) - 0.6 * mini(off.x, off.y)
+
+
+func _stand(kind: String, size: Vector3, tile: Vector2i, turns: int, in_middle: bool) -> void:
+	_free[tile] = false
+	var item := Furniture.new()
+	item.kind = kind
+	item.turns = turns
+	var from := Vector2(tile - _tiles.position) + Vector2.ONE / 2
+	item.position = _room.rect.position + from * BuildingTemplate.TILE
+	if not in_middle:
+		var back := Vector2.UP.rotated(-turns * PI / 2).round()
+		item.position += back * ((BuildingTemplate.TILE - BuildingTemplate.WALL - size.z) / 2 - AGAINST)
+	_room.furniture.append(item)

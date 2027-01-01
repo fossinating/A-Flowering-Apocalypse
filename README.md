@@ -202,9 +202,10 @@ Walls hold scent in. It goes straight out from where it is, and each wall on the
 way lets through part of the distance it has left: the share per 10 cm of each
 material is in `MATERIALS` at the top of `scent_field.gd`, and a wall twice as
 thick lets through that share of that share. Open doorways and gates let all of
-it through, shut doors and barricades part of it, windows count as wall, and the walls between rooms count as thin
-plaster. `scent.world` says whose buildings there are. Single walls added with
-`add_wall` aren't saved: whoever builds them adds them again after a load.
+it through, shut doors and barricades part of it, windows count as wall, and the
+walls between rooms count as thin plaster. `scent.world` says whose buildings
+there are. Single walls added with `add_wall` aren't saved: whoever builds them
+adds them again after a load.
 
 `sh game/tests/run.sh -gselect=test_scent_field` prints how far each source, mask
 wind effect and wall moves the distance something is smelled from.

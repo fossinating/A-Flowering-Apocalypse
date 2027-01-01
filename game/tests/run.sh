@@ -14,10 +14,12 @@ godot=${GODOT:-godot}
 "$godot" --headless --path "$project" --import >/dev/null 2>&1
 
 # Show GUT's output as it comes, and keep it and the exit code to check below.
+# --fixed-fps runs game time as fast as the machine can, so waits in tests are
+# short. Work on other threads still takes real time: see test_zombie_paths.gd.
 out=$(mktemp -d) || exit 1
 trap 'rm -rf "$out"' EXIT
 {
-	"$godot" --headless --path "$project" -s res://addons/gut/gut_cmdln.gd "$@" 2>&1
+	"$godot" --headless --fixed-fps 60 --path "$project" -s res://addons/gut/gut_cmdln.gd "$@" 2>&1
 	echo $? >"$out/code"
 } | tee "$out/log"
 code=$(cat "$out/code")

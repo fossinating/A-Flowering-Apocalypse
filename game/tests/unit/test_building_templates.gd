@@ -151,3 +151,66 @@ func test_furniture_stays_in_its_room_and_apart() -> void:
 					assert_true(inside.encloses(one), "%s: %s in the %s" % [template.id, room.furniture[a].kind, room.template])
 					for b in a:
 						assert_false(one.grow(-0.01).intersects(room.furniture[b].footprint()), "%s: %s" % [template.id, room.template])
+
+
+# Calls check(building template, room, furniture, where its template says it goes)
+# for each piece of furniture in many fillings.
+func _each_piece(check: Callable) -> void:
+	for building in BuildingTemplate.all():
+		for number in TRIES:
+			for room in RoomFiller.fill(building, _rng(number)):
+				var goes := {} # by kind
+				for template in RoomTemplate.all():
+					if template.id == room.template:
+						for item: Dictionary in template.furniture:
+							goes[item.kind] = goes.get(item.kind, []) + [item.at]
+				for item in room.furniture:
+					check.call(building, room, item, goes[item.kind])
+
+
+func test_pieces_in_rows_or_the_middle_stand_clear_of_the_walls() -> void:
+	var seen := {}
+	_each_piece(func(building: BuildingTemplate, room: Room, item: Furniture, goes: Array) -> void:
+		if goes != ["rows"] and goes != ["middle"]:
+			return
+		seen[item.kind] = true
+		var where := "%s, %s, %s" % [building.id, room.type, item.kind]
+		assert_true(room.rect.grow(-BuildingTemplate.TILE).encloses(item.footprint()), where + ": a tile from every wall")
+		if goes == ["middle"]:
+			assert_lt(item.position.distance_to(room.rect.get_center()), BuildingTemplate.TILE, where + ": in the middle"))
+	for kind: String in ["pew", "shelf", "car", "boat"]:
+		assert_has(seen, kind)
+
+
+func test_pieces_by_a_wall_back_onto_it_and_tall_ones_never_hide_a_window() -> void:
+	var tall := [0]
+	_each_piece(func(building: BuildingTemplate, room: Room, item: Furniture, goes: Array) -> void:
+		if goes != ["wall"] and goes != ["end"]:
+			return
+		var back := Vector2.UP.rotated(-item.turns * PI / 2)
+		var deep: float = Furniture.kinds()[item.kind].size.z
+		var at_wall := item.position + back * (deep + BuildingTemplate.WALL) / 2 # the wall's own middle
+		var where := "%s, %s, %s" % [building.id, room.type, item.kind]
+		var nearest: BuildingTemplate.Wall = null
+		var least := INF
+		for wall in building.walls:
+			var middle := building.corner(wall.at) + (Vector2(1, 0) if wall.along_x else Vector2(0, 1)) * BuildingTemplate.TILE / 2
+			if middle.distance_to(at_wall) < least:
+				least = middle.distance_to(at_wall)
+				nearest = wall
+		assert_lt(least, 0.1, where + ": against a wall")
+		if item.size().y > 0.95:
+			tall[0] += 1
+			assert_eq(nearest.opening, BuildingTemplate.Opening.NONE, where + ": not at a window"))
+	assert_gt(tall[0], 50)
+
+
+func test_the_altar_is_at_the_far_end_from_the_church_door() -> void:
+	for number in 30:
+		var altars := 0
+		for room in RoomFiller.fill(BuildingTemplate.of("church"), _rng(number)):
+			for item in room.furniture:
+				if item.kind == "altar":
+					altars += 1
+					assert_lt(item.position.y, room.rect.position.y + BuildingTemplate.TILE, "the front is at the other end")
+		assert_eq(altars, 1)

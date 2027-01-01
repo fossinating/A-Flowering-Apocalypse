@@ -158,6 +158,34 @@ func test_settlement_ground_is_dry_and_level() -> void:
 			assert_lt(uneven / float(all), 0.2 if settlement.size == CITY else 0.05, where + ": uneven")
 
 
+# Without the rule, a river cuts a city in two in these worlds.
+func test_a_city_has_little_water_and_is_in_one_piece() -> void:
+	var cities := 0
+	for world: WorldMap in worlds + [43, 44, 54, 180].map(func(number: int) -> WorldMap: return WorldGenerator.generate(number)):
+		for settlement in world.settlements:
+			if settlement.size != CITY:
+				continue
+			cities += 1
+			var where := "world %d, %s" % [world.world_seed, settlement.name]
+			var cells := world.cells_within(settlement.position, settlement.radius + 8.0)
+			var dry := {}
+			for cell in cells:
+				if not world.is_water(cell):
+					dry[cell] = true
+			assert_lte(1.0 - dry.size() / float(cells.size()), 0.08, where + ": wet")
+			var reached: Array[int] = [world.cell_at(settlement.position.x, settlement.position.z)]
+			dry.erase(reached[0])
+			var next := 0
+			while next < reached.size():
+				var cell := reached[next]
+				next += 1
+				for near: int in [cell - 1, cell + 1, cell - world.side, cell + world.side]:
+					if dry.erase(near):
+						reached.append(near)
+			assert_gte(reached.size() / float(cells.size()), 0.8, where + ": joined up")
+	assert_gt(cities, 10)
+
+
 func test_roads_reach_every_settlement() -> void:
 	for world in worlds:
 		var reached := {0: true}

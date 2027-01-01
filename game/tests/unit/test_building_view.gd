@@ -151,3 +151,48 @@ func test_buildings_load_around_you_and_unload_behind() -> void:
 	for building in views.shown:
 		assert_ne(building.settlement, 0, "left behind")
 	assert_eq(views.get_child_count(), views.shown.size())
+
+
+func _within(world: WorldMap, place: Vector3, metres: float) -> Array[Building]:
+	return world.buildings.filter(func(b: Building) -> bool:
+		return Vector2(b.position.x - place.x, b.position.z - place.z).length() < metres)
+
+
+# As when a save from another world is loaded, with the player staying put: a
+# place where both worlds have buildings.
+func test_another_world_replaces_the_buildings() -> void:
+	var views := terrain.buildings
+	var other := WorldGenerator.generate(2)
+	var place := Vector3.ZERO
+	var most := 0
+	for settlement in map.settlements:
+		var both := mini(_within(map, settlement.position, 300).size(), _within(other, settlement.position, 300).size())
+		if both > most:
+			most = both
+			place = settlement.position
+	assert_gt(most, 10)
+	place.y = 100
+	player.set_physics_process(false)
+	player.global_position = place
+	await wait_physics_frames(AT_ONCE)
+	assert_gt(views.shown.size(), 0)
+	assert_lt(views.shown.size(), _within(map, place, 300).size(), "some are still waiting")
+
+	var saved: Dictionary = main.sim.to_dict()
+	saved["world_seed"] = 2
+	assert_eq(main.sim.from_dict(saved), OK)
+	await wait_physics_frames(200)
+	assert_eq(terrain.map.world_seed, 2)
+	for building in _within(terrain.map, place, 300):
+		assert_true(views.shown.has(building), "the new world's are there")
+	var old := 0
+	for building in views.shown:
+		old += int(building not in terrain.map.buildings)
+	assert_eq(old, 0, "none of the old world's are left, or turn up later")
+	assert_eq(views.get_child_count(), views.shown.size())
+
+	player.set_physics_process(true)
+	saved["world_seed"] = 1 # for any test after this one
+	main.sim.from_dict(saved)
+	await wait_physics_frames(2)
+	map = terrain.map

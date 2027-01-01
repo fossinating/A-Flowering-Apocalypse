@@ -153,6 +153,38 @@ func test_furniture_stays_in_its_room_and_apart() -> void:
 						assert_false(one.grow(-0.01).intersects(room.furniture[b].footprint()), "%s: %s" % [template.id, room.template])
 
 
+# The floor just inside each door of a room: as wide as the player, 1 m long.
+func _ways_in(building: BuildingTemplate, room: Room) -> Array[Rect2]:
+	var ways: Array[Rect2] = []
+	for wall in building.walls:
+		if wall.opening != BuildingTemplate.Opening.DOOR:
+			continue
+		var along := Vector2(1, 0) if wall.along_x else Vector2(0, 1)
+		var door := building.corner(wall.at) + along * BuildingTemplate.TILE / 2
+		for inward: Vector2 in [Vector2(along.y, along.x), -Vector2(along.y, along.x)]:
+			if room.rect.has_point(door + inward * 0.5):
+				ways.append(Rect2(door - along * PLAYER_RADIUS, Vector2.ZERO).expand(door + along * PLAYER_RADIUS + inward))
+	return ways
+
+
+func test_home_bathrooms_keep_their_bath_and_get_a_basin_clear_of_the_door() -> void:
+	for id: String in ["house", "bungalow", "flats"]:
+		var building := BuildingTemplate.of(id)
+		for number in TRIES:
+			for room in RoomFiller.fill(building, _rng(number)):
+				if room.type != "bathroom":
+					continue
+				var where := "%s, filling %d" % [id, number]
+				var kinds := room.furniture.map(func(f: Furniture) -> String: return f.kind)
+				assert_has(kinds, "bath", where)
+				assert_has(kinds, "basin", where)
+				var ways := _ways_in(building, room)
+				assert_gt(ways.size(), 0, where + ": a door")
+				for item in room.furniture:
+					for way in ways:
+						assert_false(item.footprint().intersects(way), "%s: the %s is in the way" % [where, item.kind])
+
+
 # Calls check(building template, room, furniture, where its template says it goes)
 # for each piece of furniture in many fillings.
 func _each_piece(check: Callable) -> void:
@@ -185,7 +217,7 @@ func test_pieces_in_rows_or_the_middle_stand_clear_of_the_walls() -> void:
 func test_pieces_by_a_wall_back_onto_it_and_tall_ones_never_hide_a_window() -> void:
 	var tall := [0]
 	_each_piece(func(building: BuildingTemplate, room: Room, item: Furniture, goes: Array) -> void:
-		if goes != ["wall"] and goes != ["end"]:
+		if goes != ["wall"] and goes != ["end"] and goes != ["doorway"]:
 			return
 		var back := Vector2.UP.rotated(-item.turns * PI / 2)
 		var deep: float = Furniture.kinds()[item.kind].size.z

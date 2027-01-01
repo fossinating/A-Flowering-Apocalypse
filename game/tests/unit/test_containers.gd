@@ -128,6 +128,22 @@ func test_only_what_you_changed_is_saved() -> void:
 	assert_eq(containers.to_dict().left.size(), 1)
 
 
+func test_most_home_bathrooms_have_something_to_search() -> void:
+	var bathrooms := 0
+	var searchable := 0
+	for world_seed in SEEDS:
+		for building in WorldGenerator.generate(world_seed).buildings:
+			if building.template not in ["house", "bungalow", "flats"]:
+				continue
+			for room in building.rooms:
+				if room.type == "bathroom":
+					bathrooms += 1
+					searchable += int(room.furniture.any(func(f: Furniture) -> bool: return LootTable.is_container(f.kind)))
+	gut.p("%d of %d home bathrooms can be searched" % [searchable, bathrooms])
+	assert_gt(bathrooms, 100)
+	assert_gt(searchable / float(bathrooms), 0.5)
+
+
 # The real thing: every container of five worlds, by where it stands.
 func test_loot_follows_settlement_district_and_room() -> void:
 	var tallies := {} # "group: name" -> {"n": containers, "all": things, category: things, rarity: things}

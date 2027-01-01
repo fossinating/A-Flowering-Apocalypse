@@ -1,7 +1,7 @@
 class_name Zombie
 extends CharacterBody3D
 ## Walks a ZombieMind's body to where it wants to go: straight there over open
-## ground, and round walls where there's a navigation mesh.
+## ground, and by a route round walls where there's a navigation mesh.
 
 const TURN_SPEED := 6.0 # radians per second
 const ACCELERATION := 20.0
@@ -9,18 +9,28 @@ const ACCELERATION := 20.0
 const LEG_SWING := 0.5
 const ARM_SWING := 0.12
 const STRIDE := 3.5
-const ON_MESH := 0.3 # metres from a navigation mesh, at most, to be on it
-const ON_MESH_HEIGHT := 1.5 # a baked mesh floats about 0.5 m above the ground
+const CORNER := 0.2 # metres from a turn in the route, flat, to have made it
+const OFF_ROUTE := 1.0 # metres
+const STALE := 0.1 # of its distance: a target that moves this far needs a new route
+const STALE_AT_LEAST := 0.5 # metres
+const ROUTE_EVERY := 0.25 # seconds between routes, at least
 const LEGS: Array[String] = ["upperleg.L", "upperleg.R"]
 const ARMS: Array[String] = ["upperarm.L", "upperarm.R"]
 
 ## Set before it enters the tree.
 var mind: ZombieMind
+## The settlements' walking map, also set before. Null on a map whose navigation
+## mesh is everywhere.
+var paths: ZombiePaths
 
 var skeleton: Skeleton3D
 var _stride := 0.0
 
-@onready var _agent: NavigationAgent3D = $NavigationAgent3D
+var _route := PackedVector3Array()
+var _next := 0 # the point of it being walked to
+var _route_to := Vector3.ZERO # the target it was worked out for
+var _route_of := -1 # the navigation map's state then
+var _route_wait := 0.0
 
 
 func _ready() -> void:
@@ -31,7 +41,11 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var heading := _heading() * mind.speed()
+	_route_wait -= delta
+	# First, as it may take a route to know there's still somewhere to go.
+	var way := _next_point() - global_position
+	way.y = 0.0
+	var heading := way.normalized() * mind.speed() if way.length() > 0.05 else Vector3.ZERO
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(heading, ACCELERATION * delta)
 	velocity = Vector3(flat.x, velocity.y, flat.z)
 	if not is_on_floor():
@@ -46,27 +60,61 @@ func _physics_process(delta: float) -> void:
 	_pose()
 
 
-# The way to walk now, or zero when there's nowhere to go.
-func _heading() -> Vector3:
-	if mind.speed() == 0.0:
-		return Vector3.ZERO
-	var way := _next_point() - global_position
-	way.y = 0.0
-	return way.normalized() if way.length() > 0.05 else Vector3.ZERO
-
-
-# Straight there over open ground. On a navigation mesh (there's one wherever
-# there are walls) by its route, and straight on from where that ends.
+# Where to walk now: straight to the target over open ground, and by a route
+# where there's a walking map. Sets how far there is still to go.
 func _next_point() -> Vector3:
-	var nav := _agent.get_navigation_map()
-	if NavigationServer3D.map_get_iteration_id(nav) == 0 or NavigationServer3D.map_get_regions(nav).is_empty():
+	var nav := get_world_3d().navigation_map
+	var covered := paths.covers(global_position) if paths else not NavigationServer3D.map_get_regions(nav).is_empty()
+	if covered and NavigationServer3D.map_get_iteration_id(nav) != 0:
+		_keep_route(nav)
+	else:
+		_route.clear()
+	if _route.is_empty():
+		mind.way_left = 0.0
 		return mind.target
-	var on_mesh := NavigationServer3D.map_get_closest_point(nav, global_position) - global_position
-	if Vector2(on_mesh.x, on_mesh.z).length() > ON_MESH or absf(on_mesh.y) > ON_MESH_HEIGHT:
+	while _next < _route.size() and _flat(global_position, _route[_next]) < CORNER:
+		_next += 1
+	if _next < _route.size():
+		var left := _flat(global_position, _route[_next])
+		for i in range(_next, _route.size() - 1):
+			left += _flat(_route[i], _route[i + 1])
+		mind.way_left = left
+		return _route[_next]
+	# The end of the route. Straight on from there out of the walking map, or to
+	# another settlement's. Otherwise it's as near as it can get, so it waits.
+	mind.way_left = 0.0
+	if not paths or not paths.covers(mind.target) or paths.settlement_at(mind.target) != paths.settlement_at(global_position):
 		return mind.target
-	_agent.target_position = mind.target
-	var next := _agent.get_next_path_position()
-	return mind.target if _agent.is_navigation_finished() else next
+	return global_position
+
+
+func _keep_route(nav: RID) -> void:
+	var state := NavigationServer3D.map_get_iteration_id(nav)
+	var slack := maxf(STALE_AT_LEAST, STALE * _flat(global_position, mind.target))
+	var stale := _route.is_empty() or state != _route_of or _flat(mind.target, _route_to) > slack or _off_route()
+	if not stale or _route_wait > 0.0:
+		return
+	_route_wait = ROUTE_EVERY
+	_route_of = state
+	_route_to = mind.target
+	_route = NavigationServer3D.map_get_path(nav, global_position, mind.target, true)
+	_next = 0
+	# A route that starts somewhere else means the mesh here isn't in yet.
+	if not _route.is_empty() and _flat(global_position, _route[0]) > OFF_ROUTE:
+		_route.clear()
+
+
+func _off_route() -> bool:
+	if _next <= 0 or _next >= _route.size():
+		return false
+	var at := Vector2(global_position.x, global_position.z)
+	var from := Vector2(_route[_next - 1].x, _route[_next - 1].z)
+	var to := Vector2(_route[_next].x, _route[_next].z)
+	return at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, to)) > OFF_ROUTE
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 # The model has no animations: arms held out in front, everything swinging.

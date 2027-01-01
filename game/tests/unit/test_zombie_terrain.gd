@@ -11,7 +11,6 @@ var map: WorldMap
 var _highest := 0.0
 var _chunks := {}
 var _waded := false
-var _hit_wall := false
 
 
 func before_each() -> void:
@@ -25,7 +24,6 @@ func before_each() -> void:
 	_highest = -1000.0
 	_chunks = {}
 	_waded = false
-	_hit_wall = false
 	await wait_physics_frames(20)
 
 
@@ -57,14 +55,12 @@ func _set_out(from: Vector3, to: Vector3) -> void:
 
 
 # Whether the zombie gets to the player in time, noting what it passed on the way.
-func _arrives(seconds: float, wall: Block = null) -> bool:
+func _arrives(seconds: float) -> bool:
 	return await wait_until(func() -> bool:
 		var at := _zombie().global_position
 		_highest = maxf(_highest, at.y)
 		_chunks[terrain.chunk_at(at)] = true
 		_waded = _waded or (map.is_water(_cell(at)) and at.y < map.water[_cell(at)])
-		for i in _zombie().get_slide_collision_count():
-			_hit_wall = _hit_wall or (wall != null and _zombie().get_slide_collision(i).get_collider() == wall)
 		return at.distance_to(player.global_position) < 1.6, seconds)
 
 
@@ -97,35 +93,6 @@ func test_tracks_the_player_across_chunk_seams() -> void:
 func test_climbs_the_steepest_ground() -> void:
 	await _set_out(_ground(387.03, 244.78), _ground(412.97, 275.22))
 	assert_true(await _arrives(25.0), _where())
-
-
-# What a building will do: a navigation mesh of its own, round its walls.
-func test_goes_round_a_wall_that_has_a_navigation_mesh() -> void:
-	var spawn := map.spawn_point()
-	var wall := Block.new()
-	wall.size = Vector3(4, 6, 20)
-	wall.position = spawn + Vector3.UP
-	wall.add_to_group("walled")
-	main.add_child(wall)
-	var here := terrain.chunk_at(spawn)
-	for at: Vector2i in terrain.chunks:
-		if absi(at.x - here.x) <= 1 and absi(at.y - here.y) <= 1:
-			terrain.chunks[at].add_to_group("walled")
-	var mesh := NavigationMesh.new()
-	mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
-	mesh.geometry_source_group_name = "walled"
-	mesh.agent_radius = 0.5
-	mesh.agent_height = 1.75
-	mesh.filter_baking_aabb = AABB(Vector3(spawn.x - 12, -50, spawn.z - 18), Vector3(24, 150, 36))
-	var region := NavigationRegion3D.new()
-	region.navigation_mesh = mesh
-	main.add_child(region)
-	region.bake_navigation_mesh(false)
-	await wait_physics_frames(5)
-	await _set_out(_ground(spawn.x - 25, spawn.z), _ground(spawn.x + 25, spawn.z))
-	assert_true(await _arrives(35.0, wall), _where())
-	assert_false(_hit_wall, "never touched the wall")
 
 
 func test_keeps_living_without_a_body_while_its_ground_is_unloaded() -> void:

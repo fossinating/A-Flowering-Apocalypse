@@ -117,6 +117,7 @@ func _match_world() -> void:
 		_terrain.map = WorldGenerator.generate(sim.world_seed)
 		$ScentOverlay.world = _terrain.map
 		containers.world = _terrain.map
+		scent.world = _terrain.map
 	zombies.ground = _terrain.map
 	$ScentOverlay.ground = _terrain.map
 
@@ -128,14 +129,36 @@ func _match_zombies() -> void:
 		var node := zombie_nodes[id]
 		if zombies.minds.get(id) != node.mind or not _has_ground(node.mind.position):
 			node.mind.has_body = false
+			node.mind.way_left = 0.0
 			node.queue_free()
 			zombie_nodes.erase(id)
 	for id in zombies.minds:
-		if not zombie_nodes.has(id) and _has_ground(zombies.minds[id].position):
+		if not zombie_nodes.has(id) and _has_ground(zombies.minds[id].position) and _stand(zombies.minds[id]):
 			var zombie: Zombie = ZOMBIE.instantiate()
 			zombie.mind = zombies.minds[id]
+			zombie.paths = _terrain.paths if _terrain else null
 			zombie_nodes[id] = zombie
 			add_child(zombie)
+
+
+# Puts a mind that is to get a body where one can stand: indoors that's on the
+# floor, and clear of walls and furniture, which needs the walking map there.
+# False if it isn't there yet.
+func _stand(mind: ZombieMind) -> bool:
+	if _terrain == null or _terrain.map.building_at(mind.position) == null:
+		return true
+	if not _terrain.paths.covers(mind.position):
+		return false
+	var nav := get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(nav) == 0:
+		return false
+	var floor_there := _terrain.map.standing_at(mind.position)
+	var clear := NavigationServer3D.map_get_closest_point(nav, floor_there)
+	# Nothing near means the server hasn't taken the tile in yet.
+	if Vector2(clear.x - floor_there.x, clear.z - floor_there.z).length() > 3.0:
+		return false
+	mind.position = Vector3(clear.x, floor_there.y, clear.z)
+	return true
 
 
 func _has_ground(at: Vector3) -> bool:

@@ -44,16 +44,19 @@ Look at a cupboard, shelf, desk or the like from close by and E searches it. The
 mouse wheel then picks, E takes one, R takes everything, and Esc or walking away
 closes it.
 
-F3 shows the scent overlay: an outline on the ground where each smell ends, and
-a map from above with the wind. While it's on, 1 to 5 drop a cooking fire, a
+F3 shows the scent overlay: an outline on the ground where each smell ends, as
+walls shape it, and a map from above with the wind. Indoors it names what the
+building's walls are made of and how much they let through. While it's on, 1 to 5 drop a cooking fire, a
 corpse, spoiled food, waste or a bloomed dead at your feet.
 6 puts strong perfume on you and 7 makes you 10 m sweatier. In the wilderness
 and on the zombie test map, the overlay shows what each zombie is doing and where
 it's heading, and 8 adds one in front of you.
 
-Zombies walk straight at what they smell, over hills and through rivers. They
-find their way round walls only where there's a navigation mesh. Once you're
-far enough away that their ground unloads, they carry on without a body.
+Zombies walk straight at what they smell, over hills and through rivers. In
+hamlets, towns and cities they walk round buildings, and in and out through
+doorways, past the furniture. The map they walk by is made a square at a time
+as you get near. Once you're far enough away that their ground unloads, they
+carry on without a body, and walls don't stop them.
 
 There's a flat field for trying out movement and scents:
 
@@ -96,7 +99,9 @@ templates in `game/data`:
 
 - `buildings.json`: each building's floor plan, drawn in letters. Each letter is a
   room's 2 m tiles; `-` and `|` are walls, `W` a window, `D` a doorway and `G` a
-  wide opening. The bottom line is the front.
+  wide opening. The bottom line is the front. `material` and `thickness` (in
+  metres) say what the outside walls are made of, which sets how much scent they
+  hold in.
 - `rooms.json`: ways to furnish each type of room. A building's rooms are each
   filled with one that fits.
 - `furniture.json`: each piece's size, and the boxes it's drawn with.
@@ -174,11 +179,21 @@ answers what can be smelled from a point:
 ```gdscript
 var fire := scent.add_source("cooking_fire", position)
 scent.smell_at(nose)          # {total, strongest, strength, position}
-scent.reach(fire, direction)  # metres, after masks and wind
+scent.reach(fire, direction)  # metres, after masks, wind and walls
+scent.outline(fire)           # where it ends, all the way round
+scent.add_wall("fence", ScentWall.new(from, to, "sealed", 0.2))
 ```
 
+Walls hold scent in. It goes straight out from where it is, and each wall on the
+way lets through part of the distance it has left: the share per 10 cm of each
+material is in `MATERIALS` at the top of `scent_field.gd`, and a wall twice as
+thick lets through that share of that share. Doorways and gates let all of it
+through, windows count as wall, and the walls between rooms count as thin
+plaster. `scent.world` says whose buildings there are. Single walls added with
+`add_wall` aren't saved: whoever builds them adds them again after a load.
+
 `sh game/tests/run.sh -gselect=test_scent_field` prints how far each source, mask
-and wind effect moves the distance something is smelled from.
+wind effect and wall moves the distance something is smelled from.
 
 ```gdscript
 var sim := Simulation.new(world_seed)

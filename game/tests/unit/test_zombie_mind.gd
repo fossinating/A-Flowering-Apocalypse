@@ -152,6 +152,32 @@ func test_a_loaded_zombie_carries_on_exactly() -> void:
 	assert_eq_deep(sim.to_dict(), expected)
 
 
+# A route round a wall is longer than the straight line through it.
+func test_carries_on_while_the_way_round_is_long() -> void:
+	body.sweat = 20.0
+	body.position = Vector3(1, 0, 0)
+	_run(0.1)
+	mind.way_left = 6.0
+	assert_eq(mind.speed(), ZombieMind.TRACK_SPEED)
+	mind.way_left = 1.0
+	assert_eq(mind.speed(), 0.0)
+
+
+func test_has_not_arrived_at_a_spot_it_still_has_to_walk_round_to() -> void:
+	body.sweat = 20.0
+	body.position = Vector3(1, 0, 0)
+	_run(0.1)
+	body.wear_perfume("strong")
+	body.position = Vector3(1, 0, 60)
+	mind.way_left = 6.0
+	_run(2)
+	assert_eq(mind.state, ZombieMind.State.SEARCH)
+	assert_eq(mind.speed(), ZombieMind.TRACK_SPEED, "still on the way")
+	mind.way_left = 0.0
+	_run(0.1)
+	assert_ne(mind.target, Vector3(1, 0, 0), "looks around")
+
+
 # The land of a small world, with the zombie and the player near its spawn.
 func _on_land() -> WorldMap:
 	var land := WorldGenerator.generate(1, 512)

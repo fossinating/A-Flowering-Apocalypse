@@ -217,6 +217,7 @@ func _water_beside(cell: int) -> float:
 # Rounds off the grid's corners on land. The banks and both ends stay put.
 func _smooth(path: PackedInt32Array) -> PackedVector3Array:
 	var points := PackedVector3Array()
+	var from := PackedInt32Array() # the place in the path each point came from
 	for i in path.size():
 		if _map.is_water(path[i]):
 			continue
@@ -231,9 +232,24 @@ func _smooth(path: PackedInt32Array) -> PackedVector3Array:
 		var point := total / (2 * reach + 1)
 		if _map.is_water(_map.cell_at(point.x, point.z)):
 			point = _map.point_of(path[i])
-		point.y = _map.height_at(point.x, point.z)
 		points.append(point)
+		from.append(i)
+	# Between two rounded points the road can still clip the water of a bend.
+	for i in range(1, points.size()):
+		if from[i] == from[i - 1] + 1 and _clips_water(points[i - 1], points[i]):
+			for end: int in [i - 1, i]:
+				points[end] = _map.point_of(path[from[end]])
+	for i in points.size():
+		points[i].y = _map.height_at(points[i].x, points[i].z)
 	return points
+
+
+func _clips_water(a: Vector3, b: Vector3) -> bool:
+	for step in 9:
+		var at := a.lerp(b, step / 8.0)
+		if _map.is_water(_map.cell_at(at.x, at.z)):
+			return true
+	return false
 
 
 func _mark(road: Road) -> void:

@@ -30,6 +30,12 @@ a world, give its seed (F3 shows it), which can also be a word:
 godot --path game -- --seed=42
 ```
 
+To start in the street of the nearest hamlet, town or city instead of in the wild:
+
+```sh
+godot --path game -- --seed=42 --at=town
+```
+
 WASD moves, the mouse looks, Shift
 sprints, Space jumps, and Esc frees the mouse (click to capture it again).
 Sprinting drains stamina and raises your scent.
@@ -72,13 +78,31 @@ Two more steps then add what people left behind:
 
 `map.settlement_of(cell)`, `map.nearest_settlement(place)` and
 `map.road_distance[cell]` say what is where. F3 in the game names the nearest
-settlement, with its distance and danger.
+settlement, with its distance and danger, and the district, building and room
+you're in.
+
+Each settlement then gets streets (`street_planner.gd`), a city gets districts, and
+`building_placer.gd` puts up buildings along the streets. They're made from
+templates in `game/data`:
+
+- `buildings.json`: each building's floor plan, drawn in letters. Each letter is a
+  room's 2 m tiles; `-` and `|` are walls, `W` a window, `D` a doorway and `G` a
+  wide opening. The bottom line is the front.
+- `rooms.json`: ways to furnish each type of room. A building's rooms are each
+  filled with one that fits.
+- `furniture.json`: each piece's size, and the boxes it's drawn with.
+
+`test_building_templates.gd` says what's wrong with a plan. `map.building_at(place)`,
+`building.room_at(place)` and `map.district_at(place)` say where you are. Only the
+ground floor can be entered.
 
 To see a world from above (north is up), with its settlements listed:
 
 ```sh
 godot --headless --path game -s res://tools/world_map_image.gd -- --seed=42 --out=/tmp/world.png
 ```
+
+Add `--of=<its name>` for a close-up of one settlement, with its rooms.
 
 A save holds only the seed, not the land, so changing the generator changes the
 land in every saved world. `test_world_generator.gd` fails when that happens:

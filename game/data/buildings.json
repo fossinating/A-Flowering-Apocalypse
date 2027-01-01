@@ -261,7 +261,7 @@
 		"setback": 2,
 		"walls": ["#d9cdb4", "#cfd3cc", "#c9b79a", "#b9c4c9", "#9c5a48", "#a86f54", "#8a5146"],
 		"roofs": ["#6b3f32", "#4a4f57", "#5b4636"],
-		"sign": "#7a3b2e",
+		"sign": "#d0a94e",
 		"rooms": {"P": "bar", "K": "kitchen", "T": "bathroom"},
 		"plan": [
 			"+-+D+-+W+-+W+",

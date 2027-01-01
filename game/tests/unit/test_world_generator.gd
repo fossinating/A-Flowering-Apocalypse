@@ -200,3 +200,12 @@ func test_a_point_reads_the_grid_around_it() -> void:
 	assert_eq(world.height_at(-100, -100), 0.0, "outside is the nearest edge")
 	assert_eq(world.biome_at(3, 3), WorldMap.Biome.FOREST, "the nearest point")
 	assert_eq(world.biome_at(0, 0), WorldMap.Biome.SEA)
+
+
+func test_on_ground_puts_a_point_on_the_land_inside_the_world() -> void:
+	var world := worlds[0]
+	var at := world.on_ground(Vector3(101.5, 500, -33.0))
+	assert_eq(at, Vector3(101.5, world.height_at(101.5, -33.0), -33.0))
+	var last := world.size / 2.0 - WorldMap.EDGE - 1.0
+	var out := world.on_ground(Vector3(5000, 0, -5000))
+	assert_eq(out, Vector3(last, world.height_at(last, -last), -last))

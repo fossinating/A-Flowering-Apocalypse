@@ -212,6 +212,23 @@ func test_a_bed_is_not_a_container() -> void:
 	fail_test("no bed")
 
 
+# Errors fail the test: a zombie isn't the kind of body a building is.
+func test_looking_at_a_zombie_up_close_is_fine() -> void:
+	await _face(_find("fridge", 1))
+	assert_ne(_prompt(), "")
+	var body := CharacterBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = 0.1
+	body.add_child(shape)
+	main.add_child(body)
+	body.global_position = player.camera.global_position - player.camera.global_basis.z * 0.5
+	await wait_physics_frames(3)
+	await wait_process_frames(2)
+	assert_eq(_prompt(), "", "it's in the way")
+	body.free()
+
+
 func test_looted_containers_and_pack_survive_a_load() -> void:
 	var key := _find("shelf", 3)
 	var saved: Dictionary = main.sim.to_dict()

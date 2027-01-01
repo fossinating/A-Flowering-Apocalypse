@@ -78,7 +78,7 @@ func _look() -> void:
 	var ahead := -player.camera.global_basis.z
 	var ray := PhysicsRayQueryParameters3D.create(eyes, eyes + ahead * REACH, 0xffffffff, [player.get_rid()])
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
-	if hit.is_empty():
+	if not hit.get("collider") is StaticBody3D: # nothing, or a zombie
 		return
 	var building: Building = terrain.buildings.shown.find_key(hit.collider)
 	if building:

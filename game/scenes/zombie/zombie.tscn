@@ -17,8 +17,3 @@ shape = SubResource("capsule")
 
 [node name="Model" parent="." instance=ExtResource("2")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.16, 0)
-
-[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
-path_height_offset = 0.5
-path_desired_distance = 0.6
-target_desired_distance = 0.5

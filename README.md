@@ -52,9 +52,11 @@ corpse, spoiled food, waste or a bloomed dead at your feet.
 and on the zombie test map, the overlay shows what each zombie is doing and where
 it's heading, and 8 adds one in front of you.
 
-Zombies walk straight at what they smell, over hills and through rivers. They
-find their way round walls only where there's a navigation mesh. Once you're
-far enough away that their ground unloads, they carry on without a body.
+Zombies walk straight at what they smell, over hills and through rivers. In
+hamlets, towns and cities they walk round buildings, and in and out through
+doorways, past the furniture. The map they walk by is made a square at a time
+as you get near. Once you're far enough away that their ground unloads, they
+carry on without a body, and walls don't stop them.
 
 There's a flat field for trying out movement and scents:
 

@@ -24,6 +24,9 @@ const WANDER_TURN_SECONDS := 8
 var position := Vector3.ZERO
 ## Whether a scene walks it. Not saved.
 var has_body := false
+## Metres still to walk, if its scene has a route there: more than the straight
+## line when there's a wall to get round. Not saved.
+var way_left := 0.0
 
 var state := State.WANDER
 ## Where it's going.
@@ -44,7 +47,7 @@ func _init(at := Vector3.ZERO) -> void:
 func speed() -> float:
 	if state == State.WANDER:
 		return WANDER_SPEED if _distance_to(target) > 0.2 else 0.0
-	if _distance_to(target) <= STOP_AT:
+	if maxf(_distance_to(target), way_left) <= STOP_AT:
 		return 0.0
 	return SEARCH_SPEED if _arrived else TRACK_SPEED
 
@@ -84,7 +87,7 @@ func _search(rng: RandomNumberGenerator) -> void:
 		_turn_left = 0
 		return
 	if not _arrived:
-		if _distance_to(_last_smelled) > STOP_AT:
+		if maxf(_distance_to(_last_smelled), way_left) > STOP_AT:
 			return
 		_arrived = true
 		_state_left = SEARCH_SECONDS * Simulation.TICKS_PER_SECOND

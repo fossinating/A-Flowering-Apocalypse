@@ -23,6 +23,8 @@ albedo_color = Color(0.55, 0.4, 0.25, 1)
 albedo_color = Color(0.5, 0.35, 0.33, 1)
 
 [sub_resource type="NavigationMesh" id="nav"]
+cell_size = 0.1
+cell_height = 0.05
 geometry_parsed_geometry_type = 1
 agent_height = 1.75
 agent_radius = 0.5

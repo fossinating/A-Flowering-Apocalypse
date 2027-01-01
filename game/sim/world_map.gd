@@ -109,6 +109,17 @@ func on_ground(point: Vector3) -> Vector3:
 	return Vector3(x, height_at(x, z), z)
 
 
+## Where something put here stands: on the floor in a building, which is above
+## the ground under it, and on the land anywhere else. Looks through every
+## building, so not for every frame.
+func standing_at(point: Vector3) -> Vector3:
+	var at := on_ground(point)
+	var building := building_at(at)
+	if building:
+		at.y = building.position.y
+	return at
+
+
 ## The nearest grid point.
 func cell_at(x: float, z: float) -> int:
 	var ix := clampi(roundi((x + size / 2.0) / CELL), 0, side - 1)

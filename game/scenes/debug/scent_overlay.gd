@@ -123,7 +123,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		player.body.smell.sweat += MORE_SWEAT
 	elif key == KEY_8 and zombies:
 		var ahead := player.global_position - player.global_basis.z * ZOMBIE_AHEAD
-		zombies.add(ground.on_ground(ahead) if ground else NavigationServer3D.map_get_closest_point(player.get_world_3d().navigation_map, ahead))
+		zombies.add(ground.standing_at(ahead) if ground else NavigationServer3D.map_get_closest_point(player.get_world_3d().navigation_map, ahead))
 	elif key >= KEY_1 and key < KEY_1 + ScentField.KINDS.size():
 		field.add_source(ScentField.KINDS.keys()[key - KEY_1], player.global_position)
 

@@ -228,8 +228,10 @@ A debug overlay draws the scent fields, so tuning is done by looking.
 - Settlements are assembled from **building and room templates**. Starting values:
   4 to 7 buildings in a hamlet, 20 to 30 in a town, about 75 to 130 in a city,
   which only has a port if it's on water. Only ground floors can be entered.
-- Containers draw from loot tables tied to the settlement size, the district
-  and the room type.
+- Containers draw from loot tables: the room type and district decide what's
+  likely, the piece of furniture what can be in it, and the settlement's size
+  (and distance from spawn) how much there is and how rare. The same seed gives
+  the same loot, and it never comes back once taken.
 - Doors and barricades can be opened, broken or built.
 
 ### The camp

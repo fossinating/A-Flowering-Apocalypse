@@ -1,20 +1,24 @@
 #!/bin/sh
 # Tests run.sh itself: it must fail whenever a test fails or didn't run.
-# Each case runs in its own temporary copy of the project, all at once.
+# Each case runs in its own temporary copy of the project, all at once, with a
+# one-test stub in place of the game's tests: run.sh has run those already.
 # Usage: sh game/tests/test_run.sh
 set -u
 project=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# start NAME [ARG]: copies the project, writes stdin to a test file unless it's
-# empty, and runs run.sh (with ARG) in the background.
+# start NAME [ARG]: copies the project, swaps its tests for the stub (none for
+# no_tests), writes stdin to a test file unless it's empty, and runs run.sh (with
+# ARG) in the background.
 start() {
 	mkdir -p "$tmp/$1/data"
 	cp -R "$project" "$tmp/$1/game"
 	rm -rf "$tmp/$1/game/.godot"
 	unit=$tmp/$1/game/tests/unit
-	[ "$1" = no_tests ] && rm -f "$unit"/*.gd "$unit"/*.uid
+	rm -rf "$unit"
+	mkdir "$unit"
+	[ "$1" = no_tests ] || printf 'extends GutTest\nfunc test_stub() -> void:\n\tassert_true(true)\n' >"$unit/test_stub.gd"
 	cat >"$tmp/$1/case.gd"
 	[ -s "$tmp/$1/case.gd" ] && cp "$tmp/$1/case.gd" "$unit/test_case.gd"
 	(
@@ -76,4 +80,11 @@ check no_tests fail "tests: FAILED, no tests ran"
 check failed_import fail "tests: FAILED, no tests ran"
 check help pass "-gselect"
 check quiet pass "All tests passed"
+# The cases are about run.sh, so they mustn't spend time on the game's own tests.
+if grep -q '<testsuites[^>]* tests="1"' "$tmp/clean/results.xml"; then
+	echo "ok   clean ran only the stub test"
+else
+	echo "FAIL clean should run only the stub test: $(grep -m1 '<testsuites' "$tmp/clean/results.xml")"
+	failed=1
+fi
 exit $failed

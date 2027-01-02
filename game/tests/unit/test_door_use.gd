@@ -323,6 +323,28 @@ func test_nothing_is_built_on_someone_in_the_doorway() -> void:
 	assert_true(doors.barricaded(key), "once it's gone, it can be")
 
 
+# The moment you need one most.
+func test_a_shut_door_can_be_barricaded_with_someone_pressed_against_it() -> void:
+	main.pack.add("planks", 2)
+	main.pack.add("nails")
+	await _zombie_in_the_doorway()
+	var zombie: Zombie = main.zombie_nodes.values()[0]
+	zombie.global_position = doors.middle(key) - doors.facing(key) * 0.8
+	await _settle()
+	zombie.move_and_collide(doors.facing(key) * 0.8) # up against the far side
+	assert_lt(zombie.global_position.distance_to(doors.middle(key)), 0.5)
+	await _settle()
+	await _hold(KEY_B, 2.3)
+	assert_true(doors.barricaded(key), "a zombie on the far side")
+	main.zombies.minds.clear()
+	main.pack.add("planks", 2)
+	main.pack.add("nails")
+	doors.put(key, Doors.Leaf.SHUT)
+	await _face(0.42)
+	await _hold(KEY_B, 2.3)
+	assert_true(doors.barricaded(key), "you on this side")
+
+
 func test_looking_away_stops_building_and_taking_down() -> void:
 	main.pack.add("planks", 2)
 	main.pack.add("nails")

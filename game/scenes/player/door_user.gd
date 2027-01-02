@@ -76,7 +76,7 @@ func _hold(action: String) -> void:
 func _finish_hold() -> void:
 	if _holding == "interact":
 		doors.take_down(_hold_at, pack)
-	elif _is_clear(_hold_at):
+	elif doors.blocks(_hold_at) or _is_clear(_hold_at): # nobody can stand in a shut one
 		doors.build(_hold_at, pack)
 	_holding = ""
 

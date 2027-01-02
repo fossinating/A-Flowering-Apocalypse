@@ -108,7 +108,7 @@ func test_other_versions() -> void:
 		if bytes.size() > 8:
 			bytes.encode_u32(4, version)
 		_put(PATH, bytes)
-		_assert_refused(ERR_FILE_UNRECOGNIZED, "version %d" % version)
+		_assert_refused(ERR_FILE_UNRECOGNIZED, "save version %d," % version)
 
 
 func test_a_save_with_different_systems() -> void:

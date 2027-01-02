@@ -1,12 +1,15 @@
 class_name RoomFiller
 extends RefCounted
 ## Picks a room template for each slot of a building and sets out its furniture.
-## One piece stands on a tile at most. Only a shallow one stands by a doorway,
-## against a side wall, so there's always a way through.
+## A tile takes one piece, unless a "wall_or_beside" one has nowhere else to go.
+## Only a shallow one stands by a doorway, against a side wall, so there's always
+## a way through.
 
 const LOW := 0.95 # metres: what may stand under a window
 const AGAINST := 0.03 # metres left behind it
 const SHALLOW := 0.5 # metres: the deepest piece that may stand beside a doorway
+const BETWEEN := 0.05 # metres: left between two pieces on one tile
+const IN_FRONT := 0.5 # metres: clear before a piece that shares a tile
 
 var _rng: RandomNumberGenerator
 var _room: Room
@@ -63,7 +66,7 @@ func _furnish(template: RoomTemplate) -> void:
 		var size: Vector3 = Furniture.kinds()[item.kind].size
 		var places: Array = [] # of [tile, turns]
 		match item.at:
-			"wall", "end":
+			"wall", "end", "wall_or_beside":
 				places = _by_walls(size.y <= LOW)
 				if item.at == "end":
 					places.sort_custom(func(a: Array, b: Array) -> bool: return _far_in(a[0]) > _far_in(b[0]))
@@ -86,6 +89,9 @@ func _furnish(template: RoomTemplate) -> void:
 			if _free[place[0]] or item.at == "doorway": # a doorway tile is never free
 				_stand(item.kind, size, place[0], place[1], in_middle)
 				left -= 1
+		if item.at == "wall_or_beside":
+			for i in left:
+				_stand_beside(item.kind, size)
 
 
 func _by_walls(low: bool) -> Array:
@@ -159,3 +165,51 @@ func _stand(kind: String, size: Vector3, tile: Vector2i, turns: int, in_middle: 
 			if into > 0.0:
 				item.position -= back.rotated(-side * PI / 2).round() * into
 	_room.furniture.append(item)
+
+
+# On a tile that already has a piece, where there's room left against a wall: as far
+# from the ways in as it can. Takes no random numbers. Left out if it doesn't fit.
+func _stand_beside(kind: String, size: Vector3) -> void:
+	var best: Furniture = null
+	var furthest := -INF
+	for tile in _free:
+		if _free[tile] or tile in _ways_in:
+			continue
+		var faces := _faces[tile]
+		var middle := _room.rect.position + (Vector2(tile - _tiles.position) + Vector2.ONE / 2) * BuildingTemplate.TILE
+		for wall: Array in _backs[tile]:
+			if wall[1] and size.y > LOW:
+				continue
+			var turns: int = wall[0]
+			var back := Vector2.UP.rotated(-turns * PI / 2).round()
+			var along := back.orthogonal()
+			var spare := (BuildingTemplate.TILE - size.x) / 2
+			for step in range(-10, 11):
+				var item := Furniture.new()
+				item.kind = kind
+				item.turns = turns
+				item.position = middle + back * ((BuildingTemplate.TILE - size.z) / 2 - faces[turns] - AGAINST) + along * spare * step / 10.0
+				if not _has_room(item, tile, back):
+					continue
+				var far := INF
+				for way_in in _ways_in:
+					var door := _room.rect.position + (Vector2(way_in - _tiles.position) + Vector2.ONE / 2) * BuildingTemplate.TILE
+					far = minf(far, item.position.distance_to(door))
+				if far > furthest + 0.001:
+					furthest = far
+					best = item
+	if best:
+		_room.furniture.append(best)
+
+
+# Whether a piece is between the walls of its tile, apart from the other pieces and
+# with clear floor before it.
+func _has_room(item: Furniture, tile: Vector2i, back: Vector2) -> bool:
+	var own := item.footprint()
+	var floor_area := Rect2(_room.rect.position + Vector2(tile - _tiles.position) * BuildingTemplate.TILE, Vector2.ONE * BuildingTemplate.TILE)
+	for turns: int in _faces[tile]: # 0 is the wall to the north, then west, south, east
+		floor_area = floor_area.grow_side([SIDE_TOP, SIDE_LEFT, SIDE_BOTTOM, SIDE_RIGHT][turns], -_faces[tile][turns])
+	if not floor_area.encloses(own):
+		return false
+	var needs := own.grow(BETWEEN).merge(Rect2(own.position - back * IN_FRONT, own.size))
+	return not _room.furniture.any(func(other: Furniture) -> bool: return needs.intersects(other.footprint()))

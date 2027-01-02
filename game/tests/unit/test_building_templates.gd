@@ -4,6 +4,7 @@ extends GutTest
 const PLAYER_RADIUS := 0.35
 const STEP := 0.2 # metres between the places tried when walking a building
 const TRIES := 6 # fillings of each building
+const BATHROOM_TRIES := 20 # enough to put the bath on each wall
 
 
 func _rng(number: int) -> RandomNumberGenerator:
@@ -178,22 +179,36 @@ func _ways_in(building: BuildingTemplate, room: Room) -> Array[Rect2]:
 	return ways
 
 
-func test_home_bathrooms_keep_their_bath_and_get_a_basin_clear_of_the_door() -> void:
+func test_home_bathrooms_have_a_bath_a_basin_and_a_toilet_clear_of_the_door() -> void:
 	for id: String in ["house", "bungalow", "flats"]:
 		var building := BuildingTemplate.of(id)
-		for number in TRIES:
+		for number in BATHROOM_TRIES:
 			for room in RoomFiller.fill(building, _rng(number)):
 				if room.type != "bathroom":
 					continue
 				var where := "%s, filling %d" % [id, number]
 				var kinds := room.furniture.map(func(f: Furniture) -> String: return f.kind)
-				assert_has(kinds, "bath", where)
-				assert_has(kinds, "basin", where)
+				for kind: String in ["bath", "basin", "toilet"]:
+					assert_eq(kinds.count(kind), 1, "%s: one %s" % [where, kind])
 				var ways := _ways_in(building, room)
 				assert_gt(ways.size(), 0, where + ": a door")
 				for item in room.furniture:
 					for way in ways:
 						assert_false(item.footprint().intersects(way), "%s: the %s is in the way" % [where, item.kind])
+					if item.kind == "toilet":
+						_assert_room_in_front(building, room, item, where)
+
+
+# Half a metre of clear floor before a piece, to stand or sit at it.
+func _assert_room_in_front(building: BuildingTemplate, room: Room, item: Furniture, where: String) -> void:
+	var back := Vector2.UP.rotated(-item.turns * PI / 2)
+	var front := item.footprint()
+	front.position -= back * 0.5
+	front = front.grow(-0.01)
+	assert_true(_between_walls(building, room).encloses(front), "%s: a wall is just before the %s" % [where, item.kind])
+	for other in room.furniture:
+		if other != item:
+			assert_false(front.intersects(other.footprint()), "%s: the %s is just before the %s" % [where, other.kind, item.kind])
 
 
 # Calls check(building template, room, furniture, where its template says it goes)
@@ -228,7 +243,7 @@ func test_pieces_in_rows_or_the_middle_stand_clear_of_the_walls() -> void:
 func test_pieces_by_a_wall_back_onto_it_and_tall_ones_never_hide_a_window() -> void:
 	var tall := [0]
 	_each_piece(func(building: BuildingTemplate, room: Room, item: Furniture, goes: Array) -> void:
-		if goes != ["wall"] and goes != ["end"] and goes != ["doorway"]:
+		if goes != ["wall"] and goes != ["end"] and goes != ["doorway"] and goes != ["wall_or_beside"]:
 			return
 		var back := Vector2.UP.rotated(-item.turns * PI / 2)
 		var deep: float = Furniture.kinds()[item.kind].size.z

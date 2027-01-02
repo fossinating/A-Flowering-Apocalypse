@@ -466,8 +466,7 @@ Areas load in chunks as you approach them.
   `godot --headless -s addons/gut/gut_cmdln.gd`. The simulation is test-first.
   World generation is seeded and deterministic, so it can be tested with
   snapshots.
-- **CI:** a GitHub Actions workflow running the headless tests, submitted
-  through Jarvis's `propose_workflow`.
+- **CI:** Jarvis's test command runs the headless tests on every PR.
 - **Saves** are serialised from sim state.
 
 ## 13. Out of scope and open questions
@@ -499,7 +498,7 @@ state of each item is in the Jarvis plan "Revival roadmap".
 |---|---|---|---|
 | M0.1 | Tag `main` as `legacy-v1`; fresh Godot project in `game/`; delete `Game/`; copy reusable assets into `game/assets/` | The new project opens with no errors and the tag exists | Screenshot of the running empty scene |
 | M0.2 | GUT and a headless test command, documented in the README | One command runs a sample test | Test output |
-| M0.3 | CI workflow (through `propose_workflow`) | Tests run on every PR | A green check on a PR |
+| M0.3 | CI (Jarvis's test command) | Tests run on every PR | A passing test run on a PR |
 | M0.4 | `sim/` tick loop and save serialisation skeleton | State saves and loads unchanged after N ticks | Test output |
 
 ### M1 Player and scent

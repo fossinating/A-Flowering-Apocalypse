@@ -65,7 +65,7 @@
 		"furniture": [
 			{"kind": "bath", "at": "wall", "count": 1},
 			{"kind": "basin", "at": "doorway", "count": 1},
-			{"kind": "toilet", "at": "wall", "count": 1}
+			{"kind": "toilet", "at": "wall_or_beside", "count": 1}
 		]
 	},
 	{

@@ -5,8 +5,10 @@ extends RefCounted
 ##
 ## Each piece of furniture says where it goes: "wall" (against one), "end"
 ## (against the wall furthest from the way in), "rows" (lines across the middle of
-## the room), "middle" or "doorway" (one shallow piece beside a way in, against a
-## side wall). Pieces that don't fit are left out, the last ones first.
+## the room), "middle", "doorway" (one shallow piece beside a way in, against a
+## side wall) or "wall_or_beside" (as "wall", but with no free tile it shares one
+## that has a piece, if there's room). Pieces that don't fit are left out, the
+## last ones first.
 
 const PATH := "res://data/rooms.json"
 

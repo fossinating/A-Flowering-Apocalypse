@@ -130,7 +130,8 @@ Scent is the core mechanic, so it's built first.
 - Scent travels further over open ground than between buildings.
 - **Walls hold scent in**, by what they're made of and how thick they are. It goes
   straight, so each wall on the way takes a share of the distance it has left.
-  Doorways and gates leak it all, as a beam; windows don't. **Sealed** walls, the
+  Open doorways and gates leak it all, as a beam; windows don't. A shut door or a
+  barricade holds part of it in, and both together more. **Sealed** walls, the
   best at holding it in, are for camps to build.
 
 ### Sources
@@ -232,7 +233,10 @@ A debug overlay draws the scent fields, so tuning is done by looking.
   likely, the piece of furniture what can be in it, and the settlement's size
   (and distance from spawn) how much there is and how rare. The same seed gives
   the same loot, and it never comes back once taken.
-- Doors and barricades can be opened, broken or built.
+- Doors and barricades can be opened, broken or built. Outside doors start mostly
+  shut, inside ones mostly open, and a few are broken. A door costs 4 planks and
+  nails, a barricade 2 and nails. Zombies can't open them, but one that's after
+  you breaks through: about 10 seconds for a door and 20 for a barricade.
 
 ### The camp
 

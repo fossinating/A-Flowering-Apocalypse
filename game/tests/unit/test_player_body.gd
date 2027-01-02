@@ -122,3 +122,13 @@ func test_a_loaded_player_carries_on_exactly(p: Array = use_parameters([[4.0, 22
 		sim.step()
 		loaded_sim.step()
 		assert_eq(loaded.to_dict(), body.to_dict())
+
+
+func test_a_swing_costs_stamina_and_sweat_until_winded() -> void:
+	var body := PlayerBody.new()
+	var swings := 0
+	while swings < 100 and body.swing():
+		swings += 1
+	assert_eq(swings, ceili(PlayerBody.MAX_STAMINA / PlayerBody.SWING_DRAIN))
+	assert_true(body.winded)
+	assert_almost_eq(body.smell.sweat, swings * BodyScent.SWING_SWEAT, 0.001)

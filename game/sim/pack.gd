@@ -14,6 +14,18 @@ func add_all(more: Dictionary[String, int]) -> void:
 		add(id, more[id])
 
 
+func has_all(wanted: Dictionary) -> bool:
+	return wanted.keys().all(func(id: String) -> bool: return items.get(id, 0) >= wanted[id])
+
+
+## Check has_all first.
+func remove_all(used: Dictionary) -> void:
+	for id: String in used:
+		items[id] -= used[id]
+		if items[id] == 0:
+			items.erase(id)
+
+
 func to_dict() -> Dictionary:
 	return {"items": items}
 

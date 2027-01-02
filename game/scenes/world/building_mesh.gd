@@ -6,11 +6,8 @@ extends RefCounted
 const WALL := BuildingTemplate.WALL
 const TILE := BuildingTemplate.TILE
 const EAVES := 0.4 # metres the roof sticks out
-const DOOR_TOP := 2.2
-const GATE_TOP := 2.6
 const SILL := 0.9
 const WINDOW_TOP := 2.1
-const TALL := 4.0 # a room this high has taller windows and gates
 const FOUNDATION := 0.8 # metres below the floor
 const RAMP := Vector2(1.6, 0.45) # out from a door, and down: more than the ground can drop
 const PARAPET := 0.5
@@ -197,7 +194,7 @@ func _add_ground_floor() -> void:
 # One tile's width, between the posts at its ends.
 func _add_wall(wall: BuildingTemplate.Wall) -> void:
 	var height := _plan.height
-	var lift := height - 1.5 if height >= TALL else 0.0
+	var lift := height - 1.5 if height >= BuildingTemplate.TALL else 0.0
 	var at := _plan.corner(wall.at)
 	var gap := TILE - WALL
 	var low := 0.0
@@ -208,9 +205,9 @@ func _add_wall(wall: BuildingTemplate.Wall) -> void:
 			return
 		BuildingTemplate.Opening.DOOR:
 			gap = BuildingTemplate.DOOR_WIDTH
-			top = DOOR_TOP
+			top = _plan.opening_top(wall.opening)
 		BuildingTemplate.Opening.GATE:
-			top = maxf(GATE_TOP, minf(lift, 3.6))
+			top = _plan.opening_top(wall.opening)
 		BuildingTemplate.Opening.WINDOW:
 			gap = 1.4
 			low = SILL

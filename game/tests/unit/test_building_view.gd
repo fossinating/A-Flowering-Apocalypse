@@ -17,6 +17,9 @@ func before_all() -> void:
 	player = main.get_node("Player")
 	terrain = main.get_node("Terrain")
 	map = terrain.map
+	for key: Vector2i in main.doors.all_keys(): # test_door_use.gd tries the shut ones
+		if main.doors.leaf(key) == Doors.Leaf.SHUT:
+			main.doors.toggle(key)
 	# The same physics steps, only sooner.
 	Engine.time_scale = 4
 	Engine.physics_ticks_per_second = 240

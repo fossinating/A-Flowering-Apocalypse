@@ -130,6 +130,20 @@ left in each container. To see the average loot by settlement, district and room
 sh game/tests/run.sh -gselect=test_containers
 ```
 
+### Doors and barricades
+
+Every doorway can have a door, and doorways and wide openings can be barricaded.
+Look at one from close by:
+
+- **E** opens or shuts a door. Hold it to take a barricade down, for its planks.
+- **Hold B** builds a door in an empty doorway, or a barricade, from planks and nails.
+- **Left click** breaks it. It tires you and makes you sweat; a crowbar or hammer
+  in your pack halves the work.
+
+`game/sim/doors.gd` has the rules and the numbers, and says what's in each opening.
+It tells each building how much scent gets through (`Building.held`), which
+`Building.crossings` uses. Only doors that changed are saved.
+
 To see a world from above (north is up), with its settlements listed:
 
 ```sh
@@ -187,10 +201,11 @@ scent.add_wall("fence", ScentWall.new(from, to, "sealed", 0.2))
 Walls hold scent in. It goes straight out from where it is, and each wall on the
 way lets through part of the distance it has left: the share per 10 cm of each
 material is in `MATERIALS` at the top of `scent_field.gd`, and a wall twice as
-thick lets through that share of that share. Doorways and gates let all of it
-through, windows count as wall, and the walls between rooms count as thin
-plaster. `scent.world` says whose buildings there are. Single walls added with
-`add_wall` aren't saved: whoever builds them adds them again after a load.
+thick lets through that share of that share. Open doorways and gates let all of
+it through, shut doors and barricades part of it, windows count as wall, and the
+walls between rooms count as thin plaster. `scent.world` says whose buildings
+there are. Single walls added with `add_wall` aren't saved: whoever builds them
+adds them again after a load.
 
 `sh game/tests/run.sh -gselect=test_scent_field` prints how far each source, mask
 wind effect and wall moves the distance something is smelled from.

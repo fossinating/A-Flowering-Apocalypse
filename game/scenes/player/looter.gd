@@ -63,6 +63,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Whether E is for a container now.
+func busy() -> bool:
+	return _open != Containers.NOWHERE or _looked_at != Containers.NOWHERE
+
+
 func close() -> void:
 	_open = Containers.NOWHERE
 

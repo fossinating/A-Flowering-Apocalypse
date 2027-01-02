@@ -20,6 +20,10 @@ func before_all() -> void:
 	player = main.get_node("Player")
 	terrain = main.get_node("Terrain")
 	map = terrain.map
+	# Doors in the way are test_zombie_doors.gd's.
+	for key: Vector2i in main.doors.all_keys():
+		if main.doors.leaf(key) == Doors.Leaf.SHUT:
+			main.doors.toggle(key)
 
 
 func after_all() -> void:

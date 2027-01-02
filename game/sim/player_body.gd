@@ -9,8 +9,9 @@ const MAX_STAMINA := 100.0
 const SPRINT_DRAIN := 12.5 # per second, so a full bar lasts 8 s
 const REFILL_STILL := 20.0 # per second
 const REFILL_WALKING := 10.0
-const REFILL_DELAY := 1.0 # seconds after the last sprint
+const REFILL_DELAY := 1.0 # seconds after the last sprint or swing
 const WINDED_UNTIL := 25.0
+const SWING_DRAIN := 6.0 # per swing at a door
 
 const WALK_SWEAT := 0.1 # scent per second
 const SPRINT_SWEAT := 0.8
@@ -37,15 +38,28 @@ func scent() -> float:
 	return smell.scent()
 
 
+## One swing at something. False, and nothing happens, when winded.
+func swing() -> bool:
+	if winded:
+		return false
+	smell.swing()
+	_drain(SWING_DRAIN)
+	return true
+
+
+func _drain(amount: float) -> void:
+	stamina = maxf(stamina - amount, 0.0)
+	_refill_wait = roundi(REFILL_DELAY * Simulation.TICKS_PER_SECOND)
+	if stamina == 0.0:
+		winded = true
+
+
 func tick(_sim: Simulation) -> void:
 	const PER_TICK := 1.0 / Simulation.TICKS_PER_SECOND
 	smell.tick()
 	if sprinting:
 		smell.exert(SPRINT_SWEAT * PER_TICK)
-		stamina = maxf(stamina - SPRINT_DRAIN * PER_TICK, 0.0)
-		_refill_wait = roundi(REFILL_DELAY * Simulation.TICKS_PER_SECOND)
-		if stamina == 0.0:
-			winded = true
+		_drain(SPRINT_DRAIN * PER_TICK)
 		return
 	if moving:
 		smell.exert(WALK_SWEAT * PER_TICK)

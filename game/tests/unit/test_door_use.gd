@@ -105,6 +105,58 @@ func _prompt() -> String:
 	return label.text if label.is_visible_in_tree() else ""
 
 
+func _zombie_in_the_doorway() -> void:
+	main.zombies.add(doors.middle(key))
+	await wait_physics_frames(3)
+	var zombie: Zombie = main.zombie_nodes.values()[0]
+	zombie.set_physics_process(false)
+	zombie.global_position = doors.middle(key)
+	await _settle()
+
+
+# Looks away halfway, then back, with the key down all along.
+func _hold_and_look_away(k: Key) -> void:
+	_key(k, true)
+	await wait_seconds(1.0)
+	player.camera.rotation.y = PI
+	await wait_seconds(1.5)
+	player.camera.rotation.y = 0.0
+	await wait_seconds(1.5)
+	_key(k, false)
+	await _settle()
+
+
+# Stands at an open door, far enough off for it to shut, with a container right
+# behind it, looking at both, and returns the door's key.
+func _face_a_container_through_a_door() -> Vector2i:
+	var containers: Containers = main.containers
+	for c in containers.all_keys():
+		var building := containers.world.buildings[c.x]
+		if building.position.distance_to(_start) > 100.0:
+			continue
+		var item := containers.furniture(c)
+		var target := building.transform() * Vector3(item.position.x, item.size().y / 2, item.position.y)
+		for k in doors.keys_of(building):
+			var middle := doors.middle(k)
+			var way := Vector3(middle.x - target.x, 0, middle.z - target.z)
+			if doors.wall(k).opening != BuildingTemplate.Opening.DOOR or way.length() > 2.0:
+				continue
+			doors.put(k, Doors.Leaf.OPEN)
+			player.position = middle + way.normalized() * 0.6
+			player.basis = Basis.looking_at(-way)
+			player.camera.rotation = Vector3.ZERO
+			player.camera.look_at(target)
+			await _settle()
+			# Asked of the world, not of the Looter or the DoorUser.
+			var eyes := player.camera.global_position
+			var ahead := -player.camera.global_basis.z
+			var ray := PhysicsRayQueryParameters3D.create(eyes, eyes + ahead * Looter.REACH, 0xffffffff, [player.get_rid()])
+			var hit := player.get_world_3d().direct_space_state.intersect_ray(ray)
+			if hit and doors.looked_at(eyes, ahead, DoorUser.REACH) == k and containers.key_at(building, hit.position + ahead * Looter.INTO) == c:
+				return k
+	return Doors.NOWHERE
+
+
 # Walks at the door for a while, and says whether that got them in.
 func _walks_in() -> bool:
 	player.set_physics_process(true)
@@ -245,13 +297,59 @@ func test_a_door_does_not_shut_on_someone_in_the_doorway() -> void:
 	assert_eq(doors.leaf(key), Doors.Leaf.OPEN)
 	assert_string_contains(_prompt(), "in the way")
 	await _face()
-	main.zombies.add(doors.middle(key))
-	await wait_physics_frames(3)
-	main.zombie_nodes.values()[0].global_position = doors.middle(key)
-	main.zombie_nodes.values()[0].set_physics_process(false)
-	await _settle()
+	await _zombie_in_the_doorway()
 	await _tap(KEY_E)
 	assert_eq(doors.leaf(key), Doors.Leaf.OPEN, "nor on a zombie")
+
+
+func test_nothing_is_built_on_someone_in_the_doorway() -> void:
+	var carried: Dictionary[String, int] = {"planks": 2, "nails": 1}
+	main.pack.items.assign(carried)
+	doors.put(key, Doors.Leaf.OPEN)
+	await _face(0.3)
+	await _hold(KEY_B, 2.3)
+	assert_false(doors.barricaded(key))
+	assert_eq(main.pack.items, carried, "and nothing is used up")
+	assert_string_contains(_prompt(), "You're in the way")
+	await _face()
+	await _zombie_in_the_doorway()
+	await _hold(KEY_B, 2.3)
+	assert_false(doors.barricaded(key), "nor on a zombie")
+	assert_eq(main.pack.items, carried)
+	assert_string_contains(_prompt(), "Something's in the way")
+	main.zombies.minds.clear()
+	await _settle()
+	await _hold(KEY_B, 2.3)
+	assert_true(doors.barricaded(key), "once it's gone, it can be")
+
+
+func test_looking_away_stops_building_and_taking_down() -> void:
+	main.pack.add("planks", 2)
+	main.pack.add("nails")
+	await _settle()
+	await _hold_and_look_away(KEY_B)
+	assert_false(doors.barricaded(key))
+	assert_eq(main.pack.items, {"planks": 2, "nails": 1} as Dictionary[String, int])
+	main.pack.items.clear()
+	doors.put(key, Doors.Leaf.SHUT, true)
+	await _settle()
+	await _hold_and_look_away(KEY_E)
+	assert_true(doors.barricaded(key))
+	assert_eq(main.pack.items.size(), 0)
+
+
+func test_e_is_for_the_container_when_a_door_is_in_view_too() -> void:
+	var seen := await _face_a_container_through_a_door()
+	if seen == Doors.NOWHERE:
+		fail_test("no container to see through a door")
+		return
+	var looter: Looter = main.get_node("Looter")
+	assert_true(looter.get_node("%Prompt").is_visible_in_tree())
+	assert_eq(_prompt(), "", "only the container's prompt")
+	await _tap(KEY_E)
+	assert_true(looter.get_node("%Panel").is_visible_in_tree(), "it's being searched")
+	assert_eq(doors.leaf(seen), Doors.Leaf.OPEN, "and the door is left alone")
+	looter.close()
 
 
 func test_a_wall_in_between_hides_it() -> void:

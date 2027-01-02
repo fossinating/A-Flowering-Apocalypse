@@ -49,15 +49,22 @@ func _reaches(from: Vector3, to: Vector3) -> bool:
 
 
 # Loads the ground round a building, and waits (in real time: the map is put
-# together on other threads) until there's a way from outside it to its door.
+# together on other threads) until there's a way from outside it to its door and
+# the map has stopped changing: a building can lie across tiles, and the door's
+# may be in before the others.
 func _load_at(building: Building) -> Vector3:
 	paths.load_around(building.position)
 	paths.finish(40.0)
 	var way := building.ways_in()[0]
 	var outside := way + _outward(building, way) * 2.0
+	var version := 0
+	var still := 0 # frames since the map last changed
 	for i in 300:
 		await wait_physics_frames(1)
-		if _reaches(outside, way):
+		var now := NavigationServer3D.map_get_iteration_id(_nav())
+		still = still + 1 if now == version else 0
+		version = now
+		if still >= 10 and _reaches(outside, way):
 			return outside
 		OS.delay_msec(10)
 	fail_test("no way to the door of the %s at %s" % [building.template, building.position])

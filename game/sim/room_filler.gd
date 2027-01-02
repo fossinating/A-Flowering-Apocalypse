@@ -1,11 +1,12 @@
 class_name RoomFiller
 extends RefCounted
 ## Picks a room template for each slot of a building and sets out its furniture.
-## One piece stands on a tile at most, and never by a doorway, so there's always a
-## way through.
+## One piece stands on a tile at most. Only a shallow one stands by a doorway,
+## against a side wall, so there's always a way through.
 
 const LOW := 0.95 # metres: what may stand under a window
 const AGAINST := 0.03 # metres left behind it
+const SHALLOW := 0.5 # metres: the deepest piece that may stand beside a doorway
 
 var _rng: RandomNumberGenerator
 var _room: Room
@@ -66,6 +67,8 @@ func _furnish(template: RoomTemplate) -> void:
 				places = _by_walls(size.y <= LOW)
 				if item.at == "end":
 					places.sort_custom(func(a: Array, b: Array) -> bool: return _far_in(a[0]) > _far_in(b[0]))
+			"doorway":
+				places = _by_doorways(size)
 			"rows":
 				places = _inner()
 			"middle":
@@ -80,7 +83,7 @@ func _furnish(template: RoomTemplate) -> void:
 				break
 			if not in_middle and not _fits(size.x, place[0], place[1]):
 				continue
-			if _free[place[0]]:
+			if _free[place[0]] or item.at == "doorway": # a doorway tile is never free
 				_stand(item.kind, size, place[0], place[1], in_middle)
 				left -= 1
 
@@ -97,6 +100,21 @@ func _by_walls(low: bool) -> Array:
 		places[i] = places[j]
 		places[j] = other
 	return places
+
+
+# One place on a doorway tile, against a wall with no door in it. At most one, as
+# doorway tiles aren't marked taken.
+func _by_doorways(size: Vector3) -> Array:
+	var places := []
+	if size.z > SHALLOW:
+		return places
+	for tile in _ways_in:
+		for back: Array in _backs[tile]:
+			if size.y <= LOW or not back[1]:
+				places.append([tile, back[0]])
+	if places.is_empty():
+		return places
+	return [places[_rng.randi_range(0, places.size() - 1)]]
 
 
 # Away from every wall, so there's always a way round.

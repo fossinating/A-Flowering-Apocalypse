@@ -13,6 +13,7 @@ var _room: Room
 var _tiles: Rect2i
 var _free: Dictionary[Vector2i, bool] = {}
 var _backs: Dictionary[Vector2i, Array] = {} # the walls at a tile: [turns, has a window]
+var _faces: Dictionary[Vector2i, Dictionary] = {} # how far each wall comes into a tile, by turns
 var _ways_in: Array[Vector2i] = []
 
 
@@ -40,12 +41,14 @@ func _look_at_walls(template: BuildingTemplate) -> void:
 		for x in range(_tiles.position.x, _tiles.end.x):
 			_free[Vector2i(x, z)] = true
 			_backs[Vector2i(x, z)] = []
+			_faces[Vector2i(x, z)] = {}
 	for wall in template.walls:
 		var sides: Array = [[wall.at, 0], [wall.at + Vector2i.UP, 2]] if wall.along_x else [[wall.at, 1], [wall.at + Vector2i.LEFT, 3]]
 		for side: Array in sides:
 			var tile: Vector2i = side[0]
 			if not _free.has(tile):
 				continue
+			_faces[tile][side[1]] = template.thickness_of(wall) / 2
 			if wall.opening >= BuildingTemplate.Opening.DOOR:
 				_ways_in.append(tile)
 			else:
@@ -74,11 +77,14 @@ func _furnish(template: RoomTemplate) -> void:
 				places.sort_custom(func(a: Array, b: Array) -> bool:
 					return (Vector2(a[0]) + Vector2.ONE / 2).distance_squared_to(middle) < (Vector2(b[0]) + Vector2.ONE / 2).distance_squared_to(middle))
 		var left := int(item.count)
+		var in_middle: bool = item.at == "rows" or item.at == "middle"
 		for place: Array in places:
 			if left == 0:
 				break
+			if not in_middle and not _fits(size.x, place[0], place[1]):
+				continue
 			if _free[place[0]] or item.at == "doorway": # a doorway tile is never free
-				_stand(item.kind, size, place[0], place[1], item.at == "rows" or item.at == "middle")
+				_stand(item.kind, size, place[0], place[1], in_middle)
 				left -= 1
 
 
@@ -129,6 +135,13 @@ func _far_in(tile: Vector2i) -> float:
 	return maxi(off.x, off.y) - 0.6 * mini(off.x, off.y)
 
 
+# Whether a piece this wide has room between the walls to its left and right.
+func _fits(wide: float, tile: Vector2i, turns: int) -> bool:
+	var faces := _faces[tile]
+	var between: float = BuildingTemplate.TILE - faces.get((turns + 1) % 4, 0.0) - faces.get((turns + 3) % 4, 0.0)
+	return wide <= between + 0.001 # an exact fit counts
+
+
 func _stand(kind: String, size: Vector3, tile: Vector2i, turns: int, in_middle: bool) -> void:
 	_free[tile] = false
 	var item := Furniture.new()
@@ -138,5 +151,11 @@ func _stand(kind: String, size: Vector3, tile: Vector2i, turns: int, in_middle: 
 	item.position = _room.rect.position + from * BuildingTemplate.TILE
 	if not in_middle:
 		var back := Vector2.UP.rotated(-turns * PI / 2).round()
-		item.position += back * ((BuildingTemplate.TILE - BuildingTemplate.WALL - size.z) / 2 - AGAINST)
+		var faces := _faces[tile]
+		item.position += back * ((BuildingTemplate.TILE - size.z) / 2 - faces[turns] - AGAINST)
+		# A wide piece in a corner slides out of a thick side wall.
+		for side: int in [1, 3]:
+			var into: float = faces.get((turns + side) % 4, 0.0) + size.x / 2 - BuildingTemplate.TILE / 2
+			if into > 0.0:
+				item.position -= back.rotated(-side * PI / 2).round() * into
 	_room.furniture.append(item)

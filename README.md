@@ -100,8 +100,8 @@ templates in `game/data`:
 - `buildings.json`: each building's floor plan, drawn in letters. Each letter is a
   room's 2 m tiles; `-` and `|` are walls, `W` a window, `D` a doorway and `G` a
   wide opening. The bottom line is the front. `material` and `thickness` (in
-  metres) say what the outside walls are made of, which sets how much scent they
-  hold in.
+  metres) say what the outside walls are made of and how thick they are, which sets
+  how they're drawn and how much scent they hold in. Inside walls are 10 cm.
 - `rooms.json`: ways to furnish each type of room. A building's rooms are each
   filled with one that fits.
 - `furniture.json`: each piece's size, and the boxes it's drawn with.

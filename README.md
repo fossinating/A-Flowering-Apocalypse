@@ -17,7 +17,8 @@ and roadmap are in [docs/design.md](docs/design.md).
 
 ## Running the game
 
-You need Godot 4.5 (`godot` on your PATH).
+You need Godot 4.5 (`godot` on your PATH). The PR tests run on 4.5.1-stable. When
+you move to another version, update GUT (`game/addons/gut`) with it.
 
 ```sh
 godot --path game
@@ -165,9 +166,11 @@ sh game/tests/run.sh
 ```
 
 It exits 0 when every test passes and non-zero otherwise, including when a test
-file has a syntax error or no tests ran. GitHub Actions runs the same command on
-every PR (`.github/workflows/tests.yml`), then `sh game/tests/test_run.sh`, which
-tests the command itself. Pass GUT options after it, for example:
+file has a syntax error or no tests ran. Jarvis runs the same command on every PR,
+then `sh game/tests/test_run.sh`, which tests the command itself. The two together
+must finish within 15 minutes. Nothing runs on `main` after a merge.
+
+Pass GUT options after the command, for example:
 
 ```sh
 sh game/tests/run.sh -gselect=test_sample   # only files matching test_sample
